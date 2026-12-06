@@ -12,10 +12,10 @@ import { AppContext } from './types/context.type'
 config()
 
 // ##### Initialize app context, routers, infrastructure, and repositories #####
-const icebreakerRepository = new IcebreakerRepository(db)
-const icebreakerService = new IcebreakerService(icebreakerRepository)
 const guildRepository = new GuildRepository(db)
 const guildService = new GuildService(guildRepository)
+const icebreakerRepository = new IcebreakerRepository(db)
+const icebreakerService = new IcebreakerService(icebreakerRepository, guildService)
 
 const context: AppContext = { db, icebreakerService, guildService }
 const interactionRouter = new InteractionRouter(context, commands)

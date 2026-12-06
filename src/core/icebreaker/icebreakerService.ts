@@ -1,18 +1,26 @@
 import { Icebreaker } from '../../infra/database/schema'
 import { IcebreakerPromptStatus } from '../../types/icebreaker.type'
 import { fail, Failable, success } from '../../utils/failable'
+import { GuildService } from '../guilds/guildService'
 import { IIcebreakerRepository } from './icebreakerRepo.interface'
 
 export class IcebreakerService {
-	constructor(private readonly repo: IIcebreakerRepository) { }
+	constructor(
+		private readonly repo: IIcebreakerRepository,
+		private readonly guildService: GuildService,
+	) { }
 
-	/** Adds a new icebreaker question to the queue */
+	/** Adds a new icebreaker question to the queue. Verifies prompt validity and guild icebreaker settings. */
 	public async addQuestion(guildId: string, body: string, title?: string): Promise<Failable<Icebreaker>> {
+		// Verify with guild setup
+		const guildSettings = await this.guildService.getGuildFeaturesSettings(guildId)
+		if (!guildSettings.icebreakersEnabled) return fail({ message: 'Icebreakers are not enabled for this guild' })
+
 		// Icebreaker title length is defined by Discord's thread title max length
 		// whereas the icebreaker prompt length is purely arbitrary
 		if (title && title.length > 100) return fail({ message: 'Icebreaker title must be 100 characters or less' })
 		if (body.length < 10) return fail({ message: 'Icebreaker prompt must be at least 10 characters' })
-		if (body.length > 1000) return fail({ message: 'Icebreaker prompt must be 1000 characters or less' })
+		if (body.length > 1000) return fail({ message: 'Icebreaker prompt must be at most 1000 characters' })
 		// TODO: verify whether bot exists in the provided guild
 
 		const icebreaker = await this.repo.addQuestion({ guildId, body, title })
