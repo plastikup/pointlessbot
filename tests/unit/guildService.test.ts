@@ -1,120 +1,153 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { InMemoryGuildRepository } from '../fakes/guildRepo.fake'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { GuildRepoFake } from '../fakes/guildRepo.fake'
 import { GuildService } from '../../src/core/guilds/guildService'
 
 describe('GuildService', () => {
-	let repo: InMemoryGuildRepository
+	let repo: GuildRepoFake
 	let service: GuildService
 
 	beforeEach(() => {
-		repo = new InMemoryGuildRepository()
+		repo = new GuildRepoFake()
 		service = new GuildService(repo)
 	})
 
 	describe('addGuild', () => {
-		it('adds a guild with the given id and options', async () => {
-			const guildId = 'guild-123'
-			const result = await service.addGuild(guildId, { communityIcebreakerSubmissionsEnabled: true })
-			expect(result).toEqual({
-				id: guildId,
-				icebreakersEnabled: false,
-				communityIcebreakerSubmissionsEnabled: true,
-				icebreakersDmRemindersList: [],
+		it('creates a guild with default values when no options are passed', async () => {
+			const created = await service.addGuild('guild-1')
+
+			expect(created.id).toBe('guild-1')
+			expect(created.icebreakersEnabled).toBe(false)
+			expect(created.communityIcebreakerSubmissionsEnabled).toBe(false)
+			expect(created.icebreakersDmRemindersList).toEqual([])
+		})
+
+		it('creates a guild with provided initial options', async () => {
+			const created = await service.addGuild('guild-1', {
+				icebreakersEnabled: true,
+			})
+
+			expect(created.icebreakersEnabled).toBe(true)
+			expect(created.communityIcebreakerSubmissionsEnabled).toBe(false)
+		})
+	})
+
+	describe('getGuildToggleSettings', () => {
+		it('returns existing toggle settings without creating a duplicate guild', async () => {
+			await repo.addGuild({
+				id: 'guild-1',
+				icebreakersEnabled: true,
+				communityIcebreakerSubmissionsEnabled: false,
+			})
+
+			const settings = await service.getGuildToggleSettings('guild-1')
+
+			expect(settings).toEqual({
+				icebreakersEnabled: true,
+				communityIcebreakerSubmissionsEnabled: false,
 			})
 		})
-	})
 
-	describe('getGuildFeaturesSettings', () => {
-		it('returns the guild features settings', async () => {
-			const guildId = 'guild-123'
-			repo.setGuild(guildId, { icebreakersEnabled: true, communityIcebreakerSubmissionsEnabled: false })
+		it('lazily creates the guild in the repository when it does not exist yet', async () => {
+			const settings = await service.getGuildToggleSettings('new-guild')
 
-			const result = await repo.getGuildFeaturesSettings(guildId)
-			expect(result).toEqual({ icebreakersEnabled: true, communityIcebreakerSubmissionsEnabled: false })
+			expect(settings).toEqual({
+				icebreakersEnabled: false,
+				communityIcebreakerSubmissionsEnabled: false,
+			})
+			expect(repo.guilds.has('new-guild')).toBe(true)
 		})
 	})
 
-	describe('toggleIcebreakers', () => {
-		it('toggles icebreakers from false to true', async () => {
-			const guildId = 'guild-123'
-			repo.setGuild(guildId, { icebreakersEnabled: false })
+	describe('setGuildToggleSettings', () => {
+		it('updates only the specified toggle fields', async () => {
+			await service.addGuild('guild-1', {
+				icebreakersEnabled: false,
+				communityIcebreakerSubmissionsEnabled: false,
+			})
 
-			await service.toggleIcebreakers(guildId)
+			await service.setGuildToggleSettings('guild-1', { icebreakersEnabled: true })
 
-			const { icebreakersEnabled } = await repo.getGuildFeaturesSettings(guildId)
-			expect(icebreakersEnabled).toBe(true)
+			const updated = await service.getGuildToggleSettings('guild-1')
+			expect(updated).toEqual({
+				icebreakersEnabled: true,
+				communityIcebreakerSubmissionsEnabled: false,
+			})
 		})
 
-		it('toggles icebreakers from true to false', async () => {
-			const guildId = 'guild-123'
-			repo.setGuild(guildId, { icebreakersEnabled: true })
+		it('initializes the guild if setGuildToggleSettings is called on an unknown guild', async () => {
+			await service.setGuildToggleSettings('unseen-guild', { icebreakersEnabled: true })
 
-			await service.toggleIcebreakers(guildId)
-
-			const { icebreakersEnabled } = await repo.getGuildFeaturesSettings(guildId)
-			expect(icebreakersEnabled).toBe(false)
-		})
-	})
-
-	describe('toggleCommunityIcebreakerSubmissions', () => {
-		it('toggles submissions state from false to true', async () => {
-			const guildId = 'guild-123'
-			repo.setGuild(guildId, { communityIcebreakerSubmissionsEnabled: false })
-
-			await service.toggleCommunityIcebreakerSubmissions(guildId)
-
-			const { communityIcebreakerSubmissionsEnabled } = await repo.getGuildFeaturesSettings(guildId)
-			expect(communityIcebreakerSubmissionsEnabled).toBe(true)
+			const settings = await service.getGuildToggleSettings('unseen-guild')
+			expect(settings.icebreakersEnabled).toBe(true)
 		})
 
-		it('toggles submissions state from true to false', async () => {
-			const guildId = 'guild-123'
-			repo.setGuild(guildId, { communityIcebreakerSubmissionsEnabled: true })
+		it('skips repository writes when given an empty update object', async () => {
+			await service.addGuild('guild-1')
 
-			await service.toggleCommunityIcebreakerSubmissions(guildId)
+			await service.setGuildToggleSettings('guild-1', {})
 
-			const { communityIcebreakerSubmissionsEnabled } = await repo.getGuildFeaturesSettings(guildId)
-			expect(communityIcebreakerSubmissionsEnabled).toBe(false)
+			expect(repo.updateCalls).toBe(0)
 		})
 	})
 
 	describe('addUsersToIcebreakersDmRemindersList', () => {
-		it('adds new users and deduplicates input array', async () => {
-			const guildId = 'guild-123'
-			repo.setGuild(guildId, { icebreakersDmRemindersList: ['user-1'] })
+		it('appends new users, deduplicates entries, and strips empty values', async () => {
+			await service.addGuild('guild-1', {
+				icebreakersDmRemindersList: ['user-1'],
+			})
 
-			await service.addUsersToIcebreakersDmRemindersList(guildId, ['user-2', 'user-1', 'user-2'])
+			await service.addUsersToIcebreakersDmRemindersList('guild-1', [
+				'user-2',
+				'user-1',
+				'',
+				'  ',
+				'user-2',
+			])
 
-			const list = await repo.getIcebreakersDmRemindersList(guildId)
+			const list = await repo.getIcebreakersDmRemindersList('guild-1')
 			expect(list).toEqual(['user-1', 'user-2'])
+			expect(repo.updateCalls).toBe(1)
 		})
-		it("doesn't add empty strings as users", async () => {
-			const guildId = 'guild-123'
-			await service.addUsersToIcebreakersDmRemindersList(guildId, ['user-1', ''])
 
-			const list = await repo.getIcebreakersDmRemindersList(guildId)
+		it('skips repository update when all passed users are already subscribed', async () => {
+			await service.addGuild('guild-1', {
+				icebreakersDmRemindersList: ['user-1', 'user-2'],
+			})
+
+			await service.addUsersToIcebreakersDmRemindersList('guild-1', ['user-1'])
+
+			expect(repo.updateCalls).toBe(0)
+		})
+
+		it('initializes the guild if adding reminders on a brand-new server', async () => {
+			await service.addUsersToIcebreakersDmRemindersList('brand-new-guild', ['user-1'])
+
+			const list = await repo.getIcebreakersDmRemindersList('brand-new-guild')
 			expect(list).toEqual(['user-1'])
 		})
 	})
 
 	describe('removeUsersFromIcebreakersDmRemindersList', () => {
-		it('removes specified users from the reminder list', async () => {
-			const guildId = 'guild-123'
-			repo.setGuild(guildId, { icebreakersDmRemindersList: ['user-1', 'user-2', 'user-3'] })
+		it('removes matching users while preserving order of remaining users', async () => {
+			await service.addGuild('guild-1', {
+				icebreakersDmRemindersList: ['user-1', 'user-2', 'user-3'],
+			})
 
-			await service.removeUsersFromIcebreakersDmRemindersList(guildId, ['user-2'])
+			await service.removeUsersFromIcebreakersDmRemindersList('guild-1', ['user-2'])
 
-			const list = await repo.getIcebreakersDmRemindersList(guildId)
+			const list = await repo.getIcebreakersDmRemindersList('guild-1')
 			expect(list).toEqual(['user-1', 'user-3'])
+			expect(repo.updateCalls).toBe(1)
 		})
-		it('keeps current users of the reminder list when removing an unsubscribed user', async () => {
-			const guildId = 'guild-123'
-			repo.setGuild(guildId, { icebreakersDmRemindersList: ['user-1', 'user-2', 'user-3'] })
 
-			await service.removeUsersFromIcebreakersDmRemindersList(guildId, ['user-4'])
+		it('skips repository update when none of the target users are in the list', async () => {
+			await service.addGuild('guild-1', {
+				icebreakersDmRemindersList: ['user-1'],
+			})
 
-			const list = await repo.getIcebreakersDmRemindersList(guildId)
-			expect(list).toEqual(['user-1', 'user-2', 'user-3'])
+			await service.removeUsersFromIcebreakersDmRemindersList('guild-1', ['user-99'])
+
+			expect(repo.updateCalls).toBe(0)
 		})
 	})
 })

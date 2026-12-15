@@ -1,6 +1,4 @@
 import { guildsTable } from "../infra/database/schema"
 
-export type GuildSettings = Pick<typeof guildsTable.$inferSelect,
-	| 'icebreakersEnabled'
-	| 'communityIcebreakerSubmissionsEnabled'
->
+export type GuildToggleSettings = 'icebreakersEnabled' | 'communityIcebreakerSubmissionsEnabled'
+export type GuildToggleSettingsObject = Pick<typeof guildsTable.$inferSelect, GuildToggleSettings>

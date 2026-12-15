@@ -2,7 +2,8 @@ import { eq } from 'drizzle-orm'
 import { IGuildRepository } from '../../../core/guilds/guildRepo.interface'
 import { DatabaseInstance } from '../db'
 import { Guild, guildsTable, NewGuild } from '../schema'
-import { GuildSettings } from '../../../types/guildSettings.type'
+import { GuildToggleSettings, GuildToggleSettingsObject } from '../../../types/guildSettings.type'
+import { SQLiteColumn } from 'drizzle-orm/sqlite-core'
 
 export class GuildRepository implements IGuildRepository {
 	constructor(private readonly db: DatabaseInstance) { }
@@ -16,30 +17,22 @@ export class GuildRepository implements IGuildRepository {
 			.then(([res]) => res)
 	}
 
-	public async getGuildFeaturesSettings(guildId: string): Promise<GuildSettings> {
+	public async getGuildToggleSettings(guildId: string): Promise<GuildToggleSettingsObject> {
 		return await this.db
 			.select({
 				icebreakersEnabled: guildsTable.icebreakersEnabled,
 				communityIcebreakerSubmissionsEnabled: guildsTable.communityIcebreakerSubmissionsEnabled,
-			})
+			} satisfies Record<GuildToggleSettings, SQLiteColumn>)
 			.from(guildsTable)
 			.where(eq(guildsTable.id, guildId))
 			.execute()
 			.then(([res]) => res)
 	}
 
-	public async toggleIcebreakers(guildId: string, enabled: boolean): Promise<void> {
+	public async setGuildToggleSettings(guildId: string, set: Partial<GuildToggleSettingsObject>): Promise<void> {
 		await this.db
 			.update(guildsTable)
-			.set({ icebreakersEnabled: enabled })
-			.where(eq(guildsTable.id, guildId))
-			.execute()
-	}
-
-	public async toggleCommunityIcebreakerSubmissions(guildId: string, enabled: boolean): Promise<void> {
-		await this.db
-			.update(guildsTable)
-			.set({ communityIcebreakerSubmissionsEnabled: enabled })
+			.set(set)
 			.where(eq(guildsTable.id, guildId))
 			.execute()
 	}

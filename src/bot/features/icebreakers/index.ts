@@ -33,7 +33,7 @@ export const icebreakerCommand: Command = {
 			if (!prompt) return
 
 			// Verify if community-submitted icebreakers are enabled
-			const guildSettings = await context.guildService.getGuildFeaturesSettings(interaction.guildId!)
+			const guildSettings = await context.guildService.getGuildToggleSettings(interaction.guildId!)
 			if (!guildSettings.communityIcebreakerSubmissionsEnabled && !interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
 				await interaction.reply({
 					components: genericMessages.err(`Sorry, your admin has disabled community-driven icebreakers for this server.`),
