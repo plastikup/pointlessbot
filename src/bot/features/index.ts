@@ -1,5 +1,5 @@
-import { Action } from '../../types/action.type'
-import { Command } from '../../types/command.type'
+import { Action } from '@/types/action.type'
+import { Command } from '@/types/command.type'
 import { adminAction, adminCommand } from './admin'
 import { icebreakerCommand } from './icebreakers'
 import { pingCommand } from './ping'

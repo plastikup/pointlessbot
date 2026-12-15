@@ -1,4 +1,4 @@
-import { GuildToggleSettings } from '../../../types/guildSettings.type'
+import { GuildToggleSettings } from '@/types/guildSettings.type'
 
 interface Description {
 	body: string

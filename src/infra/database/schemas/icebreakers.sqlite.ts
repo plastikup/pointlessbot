@@ -1,5 +1,5 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { IcebreakerPromptStatus } from '../../../types/icebreaker.type'
+import { IcebreakerPromptStatus } from '@/types/icebreaker.type'
 import { guildsTable } from './guilds.sqlite'
 
 export const icebreakersTable = sqliteTable('icebreakers', {

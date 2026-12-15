@@ -1,6 +1,6 @@
-import { Icebreaker } from '../../infra/database/schema'
-import { IcebreakerPromptStatus } from '../../types/icebreaker.type'
-import { fail, Failable, success } from '../../utils/failable'
+import { Icebreaker } from '@/infra/database/schema'
+import { IcebreakerPromptStatus } from '@/types/icebreaker.type'
+import { fail, Failable, success } from '@/utils/failable'
 import { GuildService } from '../guilds/guildService'
 import { IIcebreakerRepository } from './icebreakerRepo.interface'
 

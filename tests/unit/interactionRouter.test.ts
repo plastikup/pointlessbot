@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { ChatInputCommandInteraction } from 'discord.js'
-import type { AppContext } from '../../src/types/context.type'
-import type { Command } from '../../src/types/command.type'
-import { InteractionRouter } from '../../src/bot/events/interactionRouter'
+import type { AppContext } from '@/types/context.type'
+import type { Command } from '@/types/command.type'
+import { InteractionRouter } from '@/bot/events/interactionRouter'
 
 describe('InteractionRouter', () => {
 	let context: AppContext

@@ -1,4 +1,17 @@
 {
+  "name": "pointlessbot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:push": "drizzle-kit push",
+    "db:generate": "drizzle-kit generate",
+    "db:studio": "drizzle-kit studio"
+  },
   "dependencies": {
     "better-sqlite3": "^13.0.3",
     "discord.js": "^14.27.0",

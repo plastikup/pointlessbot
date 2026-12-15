@@ -1,6 +1,6 @@
-import { IGuildRepository } from '../../src/core/guilds/guildRepo.interface'
-import { Guild, NewGuild } from '../../src/infra/database/schema'
-import { GuildToggleSettingsObject } from '../../src/types/guildSettings.type'
+import { IGuildRepository } from '@/core/guilds/guildRepo.interface'
+import { Guild, NewGuild } from '@/infra/database/schema'
+import { GuildToggleSettingsObject } from '@/types/guildSettings.type'
 
 export class GuildRepoFake implements IGuildRepository {
 	public guilds = new Map<string, Guild>()

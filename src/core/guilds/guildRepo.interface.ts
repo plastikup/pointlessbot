@@ -1,5 +1,5 @@
-import { Guild, NewGuild } from "../../infra/database/schema"
-import { GuildToggleSettingsObject } from "../../types/guildSettings.type"
+import { Guild, NewGuild } from "@/infra/database/schema"
+import { GuildToggleSettingsObject } from "@/types/guildSettings.type"
 
 export interface IGuildRepository {
 	/** Adds a new guild to the repository */

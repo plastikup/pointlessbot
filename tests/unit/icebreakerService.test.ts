@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { IcebreakerService } from '../../src/core/icebreaker/icebreakerService'
+import { IcebreakerService } from '@/core/icebreaker/icebreakerService'
 import { InMemoryIcebreakerRepository } from '../fakes/icebreakerRepo.fake'
-import { NewIcebreaker } from '../../src/infra/database/schema'
+import { NewIcebreaker } from '@/infra/database/schema'
 
 describe('IcebreakerService Unit Tests', () => {
 	it('should successfully queue a valid new icebreaker question', async () => {

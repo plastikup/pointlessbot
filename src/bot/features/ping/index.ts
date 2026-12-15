@@ -1,6 +1,6 @@
 import { MessageFlags, SlashCommandBuilder } from 'discord.js'
-import { Command } from '../../../types/command.type'
-import { genericMessages } from '../../ui/genericMessageBuilder'
+import { Command } from '@/types/command.type'
+import { genericMessages } from '@/bot/ui/genericMessageBuilder'
 
 export const pingCommand: Command = {
 	data: new SlashCommandBuilder()

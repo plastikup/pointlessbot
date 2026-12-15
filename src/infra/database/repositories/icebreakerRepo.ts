@@ -1,8 +1,8 @@
 import { desc, eq } from 'drizzle-orm'
-import { IIcebreakerRepository } from '../../../core/icebreaker/icebreakerRepo.interface'
+import { IIcebreakerRepository } from '@/core/icebreaker/icebreakerRepo.interface'
 import { DatabaseInstance } from '../db'
 import { Icebreaker, icebreakersTable, NewIcebreaker } from '../schema'
-import { IcebreakerPromptStatus } from '../../../types/icebreaker.type'
+import { IcebreakerPromptStatus } from '@/types/icebreaker.type'
 
 export class IcebreakerRepository implements IIcebreakerRepository {
 	constructor(private readonly db: DatabaseInstance) { }

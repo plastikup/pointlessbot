@@ -1,5 +1,5 @@
-import { Icebreaker, NewIcebreaker } from '../../infra/database/schema'
-import { IcebreakerPromptStatus } from '../../types/icebreaker.type'
+import { Icebreaker, NewIcebreaker } from '@/infra/database/schema'
+import { IcebreakerPromptStatus } from '@/types/icebreaker.type'
 
 export interface IIcebreakerRepository {
 	/** Adds a new question to the queue */

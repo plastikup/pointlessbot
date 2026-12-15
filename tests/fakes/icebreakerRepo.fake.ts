@@ -1,6 +1,6 @@
-import { Icebreaker, NewIcebreaker } from '../../src/infra/database/schema'
-import { IIcebreakerRepository } from '../../src/core/icebreaker/icebreakerRepo.interface'
-import { IcebreakerPromptStatus } from '../../src/types/icebreaker.type'
+import { Icebreaker, NewIcebreaker } from '@/infra/database/schema'
+import { IIcebreakerRepository } from '@/core/icebreaker/icebreakerRepo.interface'
+import { IcebreakerPromptStatus } from '@/types/icebreaker.type'
 
 export class InMemoryIcebreakerRepository implements IIcebreakerRepository {
 	public questions: Icebreaker[] = []

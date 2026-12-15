@@ -1,6 +1,6 @@
 import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js'
-import { Command } from '../../../types/command.type'
-import { genericMessages } from '../../ui/genericMessageBuilder'
+import { Command } from '@/types/command.type'
+import { genericMessages } from '@/bot/ui/genericMessageBuilder'
 
 export const icebreakerCommand: Command = {
 	data: new SlashCommandBuilder()

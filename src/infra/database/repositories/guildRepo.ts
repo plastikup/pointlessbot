@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm'
-import { IGuildRepository } from '../../../core/guilds/guildRepo.interface'
+import { IGuildRepository } from '@/core/guilds/guildRepo.interface'
 import { DatabaseInstance } from '../db'
 import { Guild, guildsTable, NewGuild } from '../schema'
-import { GuildToggleSettings, GuildToggleSettingsObject } from '../../../types/guildSettings.type'
+import { GuildToggleSettings, GuildToggleSettingsObject } from '@/types/guildSettings.type'
 import { SQLiteColumn } from 'drizzle-orm/sqlite-core'
 
 export class GuildRepository implements IGuildRepository {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { GuildRepoFake } from '../fakes/guildRepo.fake'
-import { GuildService } from '../../src/core/guilds/guildService'
+import { GuildService } from '@/core/guilds/guildService'
 
 describe('GuildService', () => {
 	let repo: GuildRepoFake

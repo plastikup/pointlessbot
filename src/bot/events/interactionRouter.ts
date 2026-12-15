@@ -1,8 +1,8 @@
 import { ChatInputCommandInteraction, Interaction } from 'discord.js'
-import { AppContext } from '../../types/context.type'
-import { Command } from '../../types/command.type'
-import { Action, ActionInteraction } from '../../types/action.type'
-import { parseCustomId } from '../../core/customId'
+import { AppContext } from '@/types/context.type'
+import { Command } from '@/types/command.type'
+import { Action, ActionInteraction } from '@/types/action.type'
+import { parseCustomId } from '@/core/customId'
 
 export class InteractionRouter {
 	constructor(

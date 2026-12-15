@@ -1,11 +1,11 @@
 import { ButtonStyle, ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js'
-import { Command } from '../../../types/command.type'
-import { genericMessages } from '../../ui/genericMessageBuilder'
-import { ComponentsV2Builder } from '../../ui/componentsV2Builder'
+import { Command } from '@/types/command.type'
+import { genericMessages } from '@/bot/ui/genericMessageBuilder'
+import { ComponentsV2Builder } from '@/bot/ui/componentsV2Builder'
 import { settingsDescriptions } from './settingsDescriptions'
-import { Action, ActionInteraction } from '../../../types/action.type'
-import { buildCustomId } from '../../../core/customId'
-import { GuildToggleSettings, guildToggleSettings, GuildToggleSettingsObject } from '../../../types/guildSettings.type'
+import { Action, ActionInteraction } from '@/types/action.type'
+import { buildCustomId } from '@/core/customId'
+import { GuildToggleSettings, guildToggleSettings, GuildToggleSettingsObject } from '@/types/guildSettings.type'
 
 
 const beforeAll = async (interaction: ChatInputCommandInteraction | ActionInteraction) => {
