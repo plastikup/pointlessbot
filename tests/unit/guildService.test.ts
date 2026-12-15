@@ -80,14 +80,6 @@ describe('GuildService', () => {
 			const settings = await service.getGuildToggleSettings('unseen-guild')
 			expect(settings.icebreakersEnabled).toBe(true)
 		})
-
-		it('skips repository writes when given an empty update object', async () => {
-			await service.addGuild('guild-1')
-
-			await service.setGuildToggleSettings('guild-1', {})
-
-			expect(repo.updateCalls).toBe(0)
-		})
 	})
 
 	describe('addUsersToIcebreakersDmRemindersList', () => {

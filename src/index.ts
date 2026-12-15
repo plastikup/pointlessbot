@@ -4,7 +4,7 @@ import { db } from './infra/database/db'
 import { IcebreakerRepository } from './infra/database/repositories/icebreakerRepo'
 import { config } from 'dotenv'
 import { InteractionRouter } from './bot/events/interactionRouter'
-import { commands } from './bot/features'
+import { actions, commands } from './bot/features'
 import { GuildRepository } from './infra/database/repositories/guildRepo'
 import { GuildService } from './core/guilds/guildService'
 import { AppContext } from './types/context.type'
@@ -18,7 +18,7 @@ const icebreakerRepository = new IcebreakerRepository(db)
 const icebreakerService = new IcebreakerService(icebreakerRepository, guildService)
 
 const context: AppContext = { db, icebreakerService, guildService }
-const interactionRouter = new InteractionRouter(context, commands)
+const interactionRouter = new InteractionRouter(context, commands, actions)
 
 // ##### Initialize Discord Client #####
 export const client = new Client({

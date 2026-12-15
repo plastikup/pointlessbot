@@ -29,12 +29,17 @@ export class GuildRepository implements IGuildRepository {
 			.then(([res]) => res)
 	}
 
-	public async setGuildToggleSettings(guildId: string, set: Partial<GuildToggleSettingsObject>): Promise<void> {
-		await this.db
+	public async setGuildToggleSettings(guildId: string, set: Partial<GuildToggleSettingsObject>): Promise<GuildToggleSettingsObject> {
+		return await this.db
 			.update(guildsTable)
 			.set(set)
 			.where(eq(guildsTable.id, guildId))
+			.returning({
+				icebreakersEnabled: guildsTable.icebreakersEnabled,
+				communityIcebreakerSubmissionsEnabled: guildsTable.communityIcebreakerSubmissionsEnabled,
+			})
 			.execute()
+			.then(([res]) => res)
 	}
 
 	public async getIcebreakersDmRemindersList(guildId: string): Promise<string[]> {

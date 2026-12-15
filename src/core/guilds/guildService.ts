@@ -25,10 +25,9 @@ export class GuildService {
 	}
 
 	/** Toggles one or multiple guild settings. */
-	public async setGuildToggleSettings(guildId: string, set: Partial<GuildToggleSettingsObject>): Promise<void> {
-		if (Object.keys(set).length === 0) return
+	public async setGuildToggleSettings(guildId: string, set: Partial<GuildToggleSettingsObject>): Promise<GuildToggleSettingsObject> {
 		await this.ensureGuild(guildId)
-		await this.repo.setGuildToggleSettings(guildId, set)
+		return await this.repo.setGuildToggleSettings(guildId, set)
 	}
 
 	/** Adds users to the list of DM reminders for icebreakers in the given guild */

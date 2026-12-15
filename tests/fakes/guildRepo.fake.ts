@@ -1,6 +1,6 @@
 import { IGuildRepository } from '../../src/core/guilds/guildRepo.interface'
 import { Guild, NewGuild } from '../../src/infra/database/schema'
-import { GuildToggleSettings } from '../../src/types/guildSettings.type'
+import { GuildToggleSettingsObject } from '../../src/types/guildSettings.type'
 
 export class GuildRepoFake implements IGuildRepository {
 	public guilds = new Map<string, Guild>()
@@ -18,7 +18,7 @@ export class GuildRepoFake implements IGuildRepository {
 		return { ...guild }
 	}
 
-	public async getGuildToggleSettings(guildId: string): Promise<GuildToggleSettings> {
+	public async getGuildToggleSettings(guildId: string): Promise<GuildToggleSettingsObject> {
 		const guild = this.guilds.get(guildId)
 		if (!guild) return
 
@@ -28,12 +28,16 @@ export class GuildRepoFake implements IGuildRepository {
 		}
 	}
 
-	public async setGuildToggleSettings(guildId: string, set: Partial<GuildToggleSettings>): Promise<void> {
-		const guild = this.guilds.get(guildId)
-		if (!guild) return
+	public async setGuildToggleSettings(guildId: string, set: Partial<GuildToggleSettingsObject>): Promise<GuildToggleSettingsObject> {
+		const guild = this.guilds.get(guildId)!
 
 		this.updateCalls++
 		this.guilds.set(guildId, { ...guild, ...set })
+
+		return {
+			icebreakersEnabled: guild.icebreakersEnabled,
+			communityIcebreakerSubmissionsEnabled: guild.communityIcebreakerSubmissionsEnabled,
+		}
 	}
 
 	public async getIcebreakersDmRemindersList(guildId: string): Promise<string[]> {

@@ -14,7 +14,7 @@ export const settingsDescriptions = new Map<GuildToggleSettings, Description>([
 		title: 'Icebreakers (Questions of the Day)',
 	}],
 	['communityIcebreakerSubmissionsEnabled', {
-		body: 'Allow everybody in your guild to submit icebreaker questions.',
+		body: 'Allow anybody in your guild to submit icebreaker questions, as opposed to admins-only.',
 		emoji: '🧑‍🤝‍🧑',
 		title: 'Community Icebreaker Submissions',
 	}],
