@@ -2,8 +2,7 @@ import { eq } from 'drizzle-orm'
 import { IGuildRepository } from '@/core/guilds/guildRepo.interface'
 import { DatabaseInstance } from '../db'
 import { Guild, guildsTable, NewGuild } from '../schema'
-import { GuildToggleSettings, GuildToggleSettingsObject } from '@/types/guildSettings.type'
-import { SQLiteColumn } from 'drizzle-orm/sqlite-core'
+import { GuildSettingsObject } from '@/types/guildSettings.type'
 
 export class GuildRepository implements IGuildRepository {
 	constructor(private readonly db: DatabaseInstance) { }
@@ -14,22 +13,19 @@ export class GuildRepository implements IGuildRepository {
 			.values(options)
 			.returning()
 			.execute()
-			.then(([res]) => res)
+			.then(([res]) => res!)
 	}
 
-	public async getGuildToggleSettings(guildId: string): Promise<GuildToggleSettingsObject> {
+	public async getGuildSettings(guildId: string): Promise<GuildSettingsObject | undefined> {
 		return await this.db
-			.select({
-				icebreakersEnabled: guildsTable.icebreakersEnabled,
-				communityIcebreakerSubmissionsEnabled: guildsTable.communityIcebreakerSubmissionsEnabled,
-			} satisfies Record<GuildToggleSettings, SQLiteColumn>)
+			.select()
 			.from(guildsTable)
 			.where(eq(guildsTable.id, guildId))
 			.execute()
 			.then(([res]) => res)
 	}
 
-	public async setGuildToggleSettings(guildId: string, set: Partial<GuildToggleSettingsObject>): Promise<GuildToggleSettingsObject> {
+	public async setGuildSettings(guildId: string, set: Partial<GuildSettingsObject>): Promise<GuildSettingsObject | undefined> {
 		return await this.db
 			.update(guildsTable)
 			.set(set)
@@ -37,25 +33,9 @@ export class GuildRepository implements IGuildRepository {
 			.returning({
 				icebreakersEnabled: guildsTable.icebreakersEnabled,
 				communityIcebreakerSubmissionsEnabled: guildsTable.communityIcebreakerSubmissionsEnabled,
+				icebreakersDmRemindersList: guildsTable.icebreakersDmRemindersList,
 			})
 			.execute()
 			.then(([res]) => res)
-	}
-
-	public async getIcebreakersDmRemindersList(guildId: string): Promise<string[]> {
-		return await this.db
-			.select({ icebreakersDmRemindersList: guildsTable.icebreakersDmRemindersList })
-			.from(guildsTable)
-			.where(eq(guildsTable.id, guildId))
-			.execute()
-			.then(([res]) => res.icebreakersDmRemindersList)
-	}
-
-	public async updateIcebreakersDmRemindersList(guildId: string, users: string[]): Promise<void> {
-		await this.db
-			.update(guildsTable)
-			.set({ icebreakersDmRemindersList: users })
-			.where(eq(guildsTable.id, guildId))
-			.execute()
 	}
 }

@@ -31,7 +31,7 @@ describe('GuildService', () => {
 		})
 	})
 
-	describe('getGuildToggleSettings', () => {
+	describe('getGuildSettings', () => {
 		it('returns existing toggle settings without creating a duplicate guild', async () => {
 			await repo.addGuild({
 				id: 'guild-1',
@@ -39,7 +39,7 @@ describe('GuildService', () => {
 				communityIcebreakerSubmissionsEnabled: false,
 			})
 
-			const settings = await service.getGuildToggleSettings('guild-1')
+			const settings = await service.getGuildSettings('guild-1')
 
 			expect(settings).toEqual({
 				icebreakersEnabled: true,
@@ -48,7 +48,7 @@ describe('GuildService', () => {
 		})
 
 		it('lazily creates the guild in the repository when it does not exist yet', async () => {
-			const settings = await service.getGuildToggleSettings('new-guild')
+			const settings = await service.getGuildSettings('new-guild')
 
 			expect(settings).toEqual({
 				icebreakersEnabled: false,
@@ -58,26 +58,26 @@ describe('GuildService', () => {
 		})
 	})
 
-	describe('setGuildToggleSettings', () => {
+	describe('setGuildSettings', () => {
 		it('updates only the specified toggle fields', async () => {
 			await service.addGuild('guild-1', {
 				icebreakersEnabled: false,
 				communityIcebreakerSubmissionsEnabled: false,
 			})
 
-			await service.setGuildToggleSettings('guild-1', { icebreakersEnabled: true })
+			await service.setGuildSettings('guild-1', { icebreakersEnabled: true })
 
-			const updated = await service.getGuildToggleSettings('guild-1')
+			const updated = await service.getGuildSettings('guild-1')
 			expect(updated).toEqual({
 				icebreakersEnabled: true,
 				communityIcebreakerSubmissionsEnabled: false,
 			})
 		})
 
-		it('initializes the guild if setGuildToggleSettings is called on an unknown guild', async () => {
-			await service.setGuildToggleSettings('unseen-guild', { icebreakersEnabled: true })
+		it('initializes the guild if setGuildSettings is called on an unknown guild', async () => {
+			await service.setGuildSettings('unseen-guild', { icebreakersEnabled: true })
 
-			const settings = await service.getGuildToggleSettings('unseen-guild')
+			const settings = await service.getGuildSettings('unseen-guild')
 			expect(settings.icebreakersEnabled).toBe(true)
 		})
 	})

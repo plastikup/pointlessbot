@@ -13,7 +13,7 @@ export class IcebreakerService {
 	/** Adds a new icebreaker question to the queue. Verifies prompt validity and guild icebreaker settings. */
 	public async addQuestion(guildId: string, body: string, title?: string): Promise<Failable<Icebreaker>> {
 		// Verify with guild setup
-		const guildSettings = await this.guildService.getGuildToggleSettings(guildId)
+		const guildSettings = await this.guildService.getGuildSettings(guildId)
 		if (!guildSettings.icebreakersEnabled) return fail({ message: 'Icebreakers are not enabled for this guild' })
 
 		// Icebreaker title length is defined by Discord's thread title max length

@@ -2,10 +2,10 @@ import { ButtonStyle, ChatInputCommandInteraction, MessageFlags, PermissionFlags
 import { Command } from '@/types/command.type'
 import { genericMessages } from '@/bot/ui/genericMessageBuilder'
 import { ComponentsV2Builder } from '@/bot/ui/componentsV2Builder'
-import { settingsDescriptions } from './settingsDescriptions'
 import { Action, ActionInteraction } from '@/types/action.type'
 import { buildCustomId } from '@/core/customId'
-import { GuildToggleSettings, guildToggleSettings, GuildToggleSettingsObject } from '@/types/guildSettings.type'
+import { GuildSettings, GuildSettingsObject } from '@/types/guildSettings.type'
+import { guildSettingsDefinitions } from './settingsDescriptions'
 
 
 const beforeAll = async (interaction: ChatInputCommandInteraction | ActionInteraction) => {
@@ -24,15 +24,15 @@ const beforeAll = async (interaction: ChatInputCommandInteraction | ActionIntera
 	return false
 }
 
-const serverSettingsPanelBuilder = (guildSettings: GuildToggleSettingsObject) => ComponentsV2Builder().container({}, c => {
+const serverSettingsPanelBuilder = (guildSettings: GuildSettingsObject, userId: string) => ComponentsV2Builder().container({}, c => {
 	// title
 	c.textDisplay({ content: '### ⚙️ Server Settings' })
 	// toggle settings
-	for (const [settingName, { body, emoji, title }] of settingsDescriptions) {
+	for (const [settingName, { body, emoji, title, isToggled }] of guildSettingsDefinitions) {
 		c.section({}, c => c
 			.textDisplay({ content: `${title}\n-# ${body}` })
 			.accessory({}, c => c.button({
-				style: guildSettings[settingName] ? ButtonStyle.Primary : ButtonStyle.Secondary,
+				style: isToggled(guildSettings, userId) ? ButtonStyle.Primary : ButtonStyle.Secondary,
 				label: emoji,
 				custom_id: buildCustomId({ namespace: adminAction.data.namespace, action: 'toggle', data: [settingName] }),
 			}))
@@ -55,9 +55,9 @@ export const adminCommand: Command = {
 	subcommands: {
 		'icebreakers': async (interaction, context) => {
 			// show to admin the current guild settings related to QotDs
-			const guildSettings = await context.guildService.getGuildToggleSettings(interaction.guildId!)
+			const guildSettings = await context.guildService.getGuildSettings(interaction.guildId!)
 			// build body
-			const components = serverSettingsPanelBuilder(guildSettings)
+			const components = serverSettingsPanelBuilder(guildSettings, interaction.user.id)
 			// reply
 			await interaction.reply({
 				components,
@@ -74,20 +74,17 @@ export const adminAction: Action = {
 	beforeAll,
 
 	actions: {
-		'toggle': async (interaction, context, data) => {
+		'toggle': async (interaction, context, [target]) => {
 			if (!interaction.isButton()) return
-			if (!guildToggleSettings.includes(data[0] as GuildToggleSettings)) return
-			const setting = data[0] as GuildToggleSettings
+			// ensure the target setting is an existing guild setting
+			const definition = guildSettingsDefinitions.get(target as GuildSettings)
+			if (!definition) return
 			// update target setting
-			const oldGuildSettings = await context.guildService.getGuildToggleSettings(interaction.guildId!)
-			const newGuildSettings = await context.guildService.setGuildToggleSettings(interaction.guildId!, { [setting]: !oldGuildSettings[setting] })
-			// build body
-			const components = serverSettingsPanelBuilder(newGuildSettings)
+			const oldGuildSettings = await context.guildService.getGuildSettings(interaction.guildId!)
+			const newGuildSettings = await definition.toggle(oldGuildSettings, context.guildService, interaction.guildId!, interaction.user.id)
 			// edit original message
-			await interaction.update({
-				components,
-				flags: [MessageFlags.IsComponentsV2],
-			})
+			const components = serverSettingsPanelBuilder(newGuildSettings, interaction.user.id)
+			await interaction.update({ components, flags: [MessageFlags.IsComponentsV2] })
 		},
 	},
 }

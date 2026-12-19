@@ -1,6 +1,6 @@
 import { IGuildRepository } from '@/core/guilds/guildRepo.interface'
 import { Guild, NewGuild } from '@/infra/database/schema'
-import { GuildToggleSettingsObject } from '@/types/guildSettings.type'
+import { GuildSettingsObject } from '@/types/guildSettings.type'
 
 export class GuildRepoFake implements IGuildRepository {
 	public guilds = new Map<string, Guild>()
@@ -18,17 +18,18 @@ export class GuildRepoFake implements IGuildRepository {
 		return { ...guild }
 	}
 
-	public async getGuildToggleSettings(guildId: string): Promise<GuildToggleSettingsObject> {
+	public async getGuildSettings(guildId: string): Promise<GuildSettingsObject | undefined> {
 		const guild = this.guilds.get(guildId)
 		if (!guild) return
 
 		return {
 			icebreakersEnabled: guild.icebreakersEnabled,
-			communityIcebreakerSubmissionsEnabled: guild.communityIcebreakerSubmissionsEnabled,
+      communityIcebreakerSubmissionsEnabled: guild.communityIcebreakerSubmissionsEnabled,
+			icebreakersDmRemindersList: guild.icebreakersDmRemindersList,
 		}
 	}
 
-	public async setGuildToggleSettings(guildId: string, set: Partial<GuildToggleSettingsObject>): Promise<GuildToggleSettingsObject> {
+	public async setGuildSettings(guildId: string, set: Partial<GuildSettingsObject>): Promise<GuildSettingsObject | undefined> {
 		const guild = this.guilds.get(guildId)!
 
 		this.updateCalls++
@@ -37,19 +38,7 @@ export class GuildRepoFake implements IGuildRepository {
 		return {
 			icebreakersEnabled: guild.icebreakersEnabled,
 			communityIcebreakerSubmissionsEnabled: guild.communityIcebreakerSubmissionsEnabled,
+			icebreakersDmRemindersList: guild.icebreakersDmRemindersList,
 		}
-	}
-
-	public async getIcebreakersDmRemindersList(guildId: string): Promise<string[]> {
-		const guild = this.guilds.get(guildId)
-		return guild ? [...guild.icebreakersDmRemindersList] : []
-	}
-
-	public async updateIcebreakersDmRemindersList(guildId: string, users: string[]): Promise<void> {
-		const guild = this.guilds.get(guildId)
-		if (!guild) return
-
-		this.updateCalls++
-		guild.icebreakersDmRemindersList = [...users]
 	}
 }
