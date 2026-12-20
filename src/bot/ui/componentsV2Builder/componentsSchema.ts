@@ -5,7 +5,7 @@ import { APIActionRowComponent, APIButtonComponent, APIChannelSelectComponent, A
 export const componentsSchema = {
 	root:                             	{ name: 'root', type: 'root', components: [ComponentType.ActionRow, ComponentType.Section, ComponentType.TextDisplay, ComponentType.MediaGallery, ComponentType.File, ComponentType.Separator, ComponentType.Container] },
 	accessory:                        	{ name: 'accessory', type: 'accessory', components: [ComponentType.Button, ComponentType.Thumbnail] },
-	[ComponentType.ActionRow]:        	{ name: 'actionRow', type: ComponentType.ActionRow, components: [ComponentType.Button, ComponentType.StringSelect, ComponentType.UserSelect, ComponentType.RoleSelect, ComponentType.MentionableSelect] },
+	[ComponentType.ActionRow]:        	{ name: 'actionRow', type: ComponentType.ActionRow, components: [ComponentType.Button, ComponentType.ChannelSelect, ComponentType.StringSelect, ComponentType.UserSelect, ComponentType.RoleSelect, ComponentType.MentionableSelect] },
 	[ComponentType.Button]:           	{ name: 'button', type: ComponentType.Button, components: [] },
 	[ComponentType.StringSelect]:     	{ name: 'stringSelect', type: ComponentType.StringSelect, components: [] },
 	[ComponentType.TextInput]:        	{ name: 'textInput', type: ComponentType.TextInput, components: [] },

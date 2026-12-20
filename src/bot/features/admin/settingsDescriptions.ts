@@ -1,10 +1,20 @@
+import { ComponentsV2Builder } from '@/bot/ui/componentsV2Builder'
+import { buildCustomId } from '@/core/customId'
 import { GuildService } from '@/core/guilds/guildService'
 import { GuildSettings, GuildSettingsObject } from '@/types/guildSettings.type'
+import { APIMessageTopLevelComponent, ChannelType, SelectMenuDefaultValueType } from 'discord.js'
+import { ADMIN_PANEL_NAMESPACE, AdminPanelAction } from '.'
 
 type Toggle = (oldGuildSettings: GuildSettingsObject, guildService: GuildService, guildId: string, userId: string) => Promise<GuildSettingsObject>
-const boolToggle: (setting: GuildSettings) => Toggle = (setting) => async (oldGuildSettings, guildService, guildId) => guildService.setGuildSettings(guildId!, { [setting]: !oldGuildSettings[setting] })
+const boolToggle: (setting: GuildSettings) => Toggle = (setting) => async (oldGuildSettings, guildService, guildId, userId) => guildService.setGuildSettings(guildId!, { [setting]: !oldGuildSettings[setting] })
 
-interface Definition {
+export enum GuildSettingsDefinitionTypes {
+	TOGGLE = 'toggle',
+	PICK_CHANNEL = 'pick-channel',
+}
+
+interface ToggleableDefinition {
+	type: GuildSettingsDefinitionTypes.TOGGLE
 	body: string
 	emoji: string
 	title: string
@@ -12,16 +22,68 @@ interface Definition {
 	toggle: Toggle
 }
 
+interface PickChannelDefinition {
+	type: GuildSettingsDefinitionTypes.PICK_CHANNEL
+	body: (guildSettings: GuildSettingsObject) => string
+	emoji: string
+	title: string
+	picked: (guildSettings: GuildSettingsObject) => string | null
+	getPickMenu: (guildSettings: GuildSettingsObject) => APIMessageTopLevelComponent[]
+	pickNew: (guildService: GuildService, guildId: string, channel: string) => Promise<GuildSettingsObject>
+}
+
 // a map allows keeping entries in the order of our liking
-export const guildSettingsDefinitions = new Map<GuildSettings, Definition>([
+export const guildSettingsDefinitions = new Map<GuildSettings, ToggleableDefinition | PickChannelDefinition>([
 	['icebreakersEnabled', {
+		type: GuildSettingsDefinitionTypes.TOGGLE,
 		body: 'Icebreakers/QotDs are a set of daily questions posted in your guild in order to spark conversations. This setting acts as a master switch to every other icebreaker-related settings.',
 		emoji: '🧊',
 		title: 'Icebreakers (Questions of the Day)',
 		isToggled: (guildSettings) => guildSettings.icebreakersEnabled,
 		toggle: boolToggle('icebreakersEnabled'),
 	}],
+	['icebreakersChannel', {
+		type: GuildSettingsDefinitionTypes.PICK_CHANNEL,
+		body: (guildSettings) => `The channel where icebreakers will be posted. Selected: <#${guildSettings.icebreakersChannel ?? 'none'}>`,
+		emoji: '📢',
+		title: 'Icebreakers Channel',
+		picked: (guildSettings) => guildSettings.icebreakersChannel,
+		getPickMenu: (guildSettings) => ComponentsV2Builder().container({}, c => c
+			.textDisplay({ content: 'icebreakersChannel' })
+			.actionRow({}, c => c
+				.channelSelect({
+					channel_types: [ChannelType.GuildText],
+					custom_id: buildCustomId({ namespace: ADMIN_PANEL_NAMESPACE, action: AdminPanelAction.SelectChannel, data: ['icebreakersChannel'] }),
+					default_values: guildSettings.icebreakersChannel
+						? [{ id: guildSettings.icebreakersChannel, type: SelectMenuDefaultValueType.Channel }]
+						: [],
+				})
+			)
+		).toJSON(),
+		pickNew: async (guildService, guildId, icebreakersChannel) => guildService.setGuildSettings(guildId, { icebreakersChannel }),
+	}],
+	['pendingIcebreakersChannel', {
+		type: GuildSettingsDefinitionTypes.PICK_CHANNEL,
+		body: (guildSettings) => `The channel where pending icebreaker submissions will be posted. Selected: <#${guildSettings.pendingIcebreakersChannel ?? 'none'}>`,
+		emoji: '📢',
+		title: 'Pending Icebreakers Channel',
+		picked: (guildSettings) => guildSettings.pendingIcebreakersChannel,
+		getPickMenu: (guildSettings) => ComponentsV2Builder().container({}, c => c
+			.textDisplay({ content: 'pendingIcebreakersChannel' })
+			.actionRow({}, c => c
+				.channelSelect({
+					channel_types: [ChannelType.GuildText],
+					custom_id: buildCustomId({ namespace: ADMIN_PANEL_NAMESPACE, action: AdminPanelAction.SelectChannel, data: ['pendingIcebreakersChannel'] }),
+					default_values: guildSettings.pendingIcebreakersChannel
+						? [{ id: guildSettings.pendingIcebreakersChannel, type: SelectMenuDefaultValueType.Channel }]
+						: [],
+				})
+			)
+		).toJSON(),
+		pickNew: async (guildService, guildId, pendingIcebreakersChannel) => guildService.setGuildSettings(guildId, { pendingIcebreakersChannel }),
+	}],
 	['communityIcebreakerSubmissionsEnabled', {
+		type: GuildSettingsDefinitionTypes.TOGGLE,
 		body: 'Allow anybody in your guild to submit icebreaker questions, as opposed to admins-only.',
 		emoji: '🧑‍🤝‍🧑',
 		title: 'Community Icebreaker Submissions',
@@ -29,6 +91,7 @@ export const guildSettingsDefinitions = new Map<GuildSettings, Definition>([
 		toggle: boolToggle('communityIcebreakerSubmissionsEnabled'),
 	}],
 	['icebreakersDmRemindersList', {
+		type: GuildSettingsDefinitionTypes.TOGGLE,
 		body: 'Allow the bot to send you DM reminders when to post icebreakers. You must have DMs enabled for this to work.',
 		emoji: '⏰',
 		title: 'Icebreakers DM Reminders',

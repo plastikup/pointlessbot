@@ -5,8 +5,13 @@ import { ComponentsV2Builder } from '@/bot/ui/componentsV2Builder'
 import { Action, ActionInteraction } from '@/types/action.type'
 import { buildCustomId } from '@/core/customId'
 import { GuildSettings, GuildSettingsObject } from '@/types/guildSettings.type'
-import { guildSettingsDefinitions } from './settingsDescriptions'
+import { guildSettingsDefinitions, GuildSettingsDefinitionTypes } from './settingsDescriptions'
 
+export const ADMIN_PANEL_NAMESPACE = 'admin-panel' as const
+export enum AdminPanelAction {
+	SelectSetting = 'select-setting',
+	SelectChannel = 'select-channel',
+}
 
 const beforeAll = async (interaction: ChatInputCommandInteraction | ActionInteraction) => {
 	// double check only the admin is running the command, and if it's being done in a guild
@@ -28,15 +33,26 @@ const serverSettingsPanelBuilder = (guildSettings: GuildSettingsObject, userId: 
 	// title
 	c.textDisplay({ content: '### ⚙️ Server Settings' })
 	// toggle settings
-	for (const [settingName, { body, emoji, title, isToggled }] of guildSettingsDefinitions) {
-		c.section({}, c => c
-			.textDisplay({ content: `${title}\n-# ${body}` })
-			.accessory({}, c => c.button({
-				style: isToggled(guildSettings, userId) ? ButtonStyle.Primary : ButtonStyle.Secondary,
-				label: emoji,
-				custom_id: buildCustomId({ namespace: adminAction.data.namespace, action: 'toggle', data: [settingName] }),
-			}))
-		)
+	for (const [settingName, def] of guildSettingsDefinitions) {
+		if (def.type === GuildSettingsDefinitionTypes.TOGGLE) {
+			c.section({}, c => c
+				.textDisplay({ content: `${def.title}\n-# ${def.body}` })
+				.accessory({}, c => c.button({
+					style: def.isToggled(guildSettings, userId) ? ButtonStyle.Success : ButtonStyle.Secondary,
+					label: def.emoji,
+					custom_id: buildCustomId({ namespace: adminAction.data.namespace, action: AdminPanelAction.SelectSetting, data: [settingName] }),
+				}))
+			)
+		} else if (def.type === GuildSettingsDefinitionTypes.PICK_CHANNEL) {
+			c.section({}, c => c
+				.textDisplay({ content: `${def.title}\n-# ${def.body(guildSettings)}` })
+				.accessory({}, c => c.button({
+					style: def.picked(guildSettings) ? ButtonStyle.Success : ButtonStyle.Danger,
+					label: def.emoji,
+					custom_id: buildCustomId({ namespace: adminAction.data.namespace, action: AdminPanelAction.SelectSetting, data: [settingName] }),
+				}))
+			)
+		}
 	}
 }).toJSON()
 
@@ -69,22 +85,53 @@ export const adminCommand: Command = {
 
 
 export const adminAction: Action = {
-	data: { namespace: 'admin-panel' },
+	data: { namespace: ADMIN_PANEL_NAMESPACE },
 
 	beforeAll,
 
 	actions: {
-		'toggle': async (interaction, context, [target]) => {
+		[AdminPanelAction.SelectSetting]: async (interaction, context, [target]) => {
 			if (!interaction.isButton()) return
 			// ensure the target setting is an existing guild setting
 			const definition = guildSettingsDefinitions.get(target as GuildSettings)
 			if (!definition) return
-			// update target setting
+			// execute code depending on the setting type
 			const oldGuildSettings = await context.guildService.getGuildSettings(interaction.guildId!)
-			const newGuildSettings = await definition.toggle(oldGuildSettings, context.guildService, interaction.guildId!, interaction.user.id)
-			// edit original message
-			const components = serverSettingsPanelBuilder(newGuildSettings, interaction.user.id)
-			await interaction.update({ components, flags: [MessageFlags.IsComponentsV2] })
+			if (definition.type === GuildSettingsDefinitionTypes.TOGGLE) {
+				// update target setting
+				const newGuildSettings = await definition.toggle(oldGuildSettings, context.guildService, interaction.guildId!, interaction.user.id)
+				// edit original message
+				const components = serverSettingsPanelBuilder(newGuildSettings, interaction.user.id)
+				await interaction.update({ components, flags: [MessageFlags.IsComponentsV2] })
+			} else if (definition.type === GuildSettingsDefinitionTypes.PICK_CHANNEL) {
+				// get reply body
+				const components = definition.getPickMenu(oldGuildSettings)
+				await interaction.reply({ components, flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral] })
+			}
+		},
+		[AdminPanelAction.SelectChannel]: async (interaction, context, [target]) => {
+			if (interaction.isChannelSelectMenu()) {
+				// ensure the target setting is an existing guild setting
+				const definition = guildSettingsDefinitions.get(target as GuildSettings)
+				if (!definition || definition.type !== GuildSettingsDefinitionTypes.PICK_CHANNEL) return
+				// ensure parent message exists
+				if (!interaction.message.reference) return
+				const parentMessage = await interaction.message.fetchReference().catch(() => null)
+				if (!parentMessage) return
+				// ensure the picked channel is valid
+				const pickedChannelId = interaction.values[0]
+				if (!pickedChannelId) return
+				const pickedChannel = interaction.guild?.channels.cache.get(pickedChannelId) ?? await interaction.guild?.channels.fetch(pickedChannelId)
+				if (!pickedChannel) return
+				// update target setting
+				const newGuildSettings = await definition.pickNew(context.guildService, interaction.guildId!, pickedChannelId)
+				// edit pick menu message
+				const pickMenuComponents = definition.getPickMenu(newGuildSettings)
+				await interaction.update({ components: pickMenuComponents })
+				// edit parent message
+				const components = serverSettingsPanelBuilder(newGuildSettings, interaction.user.id)
+				await parentMessage.edit({ components })
+			}
 		},
 	},
 }

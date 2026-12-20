@@ -30,11 +30,7 @@ export class GuildRepository implements IGuildRepository {
 			.update(guildsTable)
 			.set(set)
 			.where(eq(guildsTable.id, guildId))
-			.returning({
-				icebreakersEnabled: guildsTable.icebreakersEnabled,
-				communityIcebreakerSubmissionsEnabled: guildsTable.communityIcebreakerSubmissionsEnabled,
-				icebreakersDmRemindersList: guildsTable.icebreakersDmRemindersList,
-			})
+			.returning()
 			.execute()
 			.then(([res]) => res)
 	}
