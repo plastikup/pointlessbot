@@ -99,7 +99,11 @@ export const adminAction: Action = {
 			const oldGuildSettings = await context.guildService.getGuildSettings(interaction.guildId!)
 			if (definition.type === GuildSettingsDefinitionTypes.TOGGLE) {
 				// update target setting
-				const newGuildSettings = await definition.toggle(oldGuildSettings, context.guildService, interaction.guildId!, interaction.user.id)
+				const { body: newGuildSettings, fail } = await definition.toggle(oldGuildSettings, context.guildService, interaction.guildId!, interaction.user.id)
+				if (fail) {
+					await interaction.reply({ content: newGuildSettings.message, flags: [MessageFlags.Ephemeral] })
+					return
+				}
 				// edit original message
 				const components = serverSettingsPanelBuilder(newGuildSettings, interaction.user.id)
 				await interaction.update({ components, flags: [MessageFlags.IsComponentsV2] })

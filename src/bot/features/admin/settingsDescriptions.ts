@@ -4,9 +4,8 @@ import { GuildService } from '@/core/guilds/guildService'
 import { GuildSettings, GuildSettingsObject } from '@/types/guildSettings.type'
 import { APIMessageTopLevelComponent, ChannelType, SelectMenuDefaultValueType } from 'discord.js'
 import { ADMIN_PANEL_NAMESPACE, AdminPanelAction } from '.'
+import { fail, Failable, success } from '@/utils/failable'
 
-type Toggle = (oldGuildSettings: GuildSettingsObject, guildService: GuildService, guildId: string, userId: string) => Promise<GuildSettingsObject>
-const boolToggle: (setting: GuildSettings) => Toggle = (setting) => async (oldGuildSettings, guildService, guildId, userId) => guildService.setGuildSettings(guildId!, { [setting]: !oldGuildSettings[setting] })
 
 export enum GuildSettingsDefinitionTypes {
 	TOGGLE = 'toggle',
@@ -19,7 +18,7 @@ interface ToggleableDefinition {
 	emoji: string
 	title: string
 	isToggled: (guildSettings: GuildSettingsObject, userId: string) => boolean
-	toggle: Toggle
+	toggle: (oldGuildSettings: GuildSettingsObject, guildService: GuildService, guildId: string, userId: string) => Promise<Failable<GuildSettingsObject>>
 }
 
 interface PickChannelDefinition {
@@ -40,7 +39,11 @@ export const guildSettingsDefinitions = new Map<GuildSettings, ToggleableDefinit
 		emoji: '🧊',
 		title: 'Icebreakers (Questions of the Day)',
 		isToggled: (guildSettings) => guildSettings.icebreakersEnabled,
-		toggle: boolToggle('icebreakersEnabled'),
+		toggle: async (oldGuildSettings, guildService, guildId) => {
+			if (oldGuildSettings.icebreakersChannel && oldGuildSettings.pendingIcebreakersChannel)
+				return success(await guildService.setGuildSettings(guildId!, { icebreakersEnabled: !oldGuildSettings.icebreakersEnabled }))
+			else return fail({ message: 'You must select both an icebreakers channel and a pending icebreakers channel before enabling icebreakers.' })
+		},
 	}],
 	['icebreakersChannel', {
 		type: GuildSettingsDefinitionTypes.PICK_CHANNEL,
@@ -64,7 +67,7 @@ export const guildSettingsDefinitions = new Map<GuildSettings, ToggleableDefinit
 	}],
 	['pendingIcebreakersChannel', {
 		type: GuildSettingsDefinitionTypes.PICK_CHANNEL,
-		body: (guildSettings) => `The channel where pending icebreaker submissions will be posted. Selected: <#${guildSettings.pendingIcebreakersChannel ?? 'none'}>`,
+		body: (guildSettings) => `The channel where pending icebreaker submissions will be posted for admin review. Selected: <#${guildSettings.pendingIcebreakersChannel ?? 'none'}>`,
 		emoji: '📢',
 		title: 'Pending Icebreakers Channel',
 		picked: (guildSettings) => guildSettings.pendingIcebreakersChannel,
@@ -88,7 +91,7 @@ export const guildSettingsDefinitions = new Map<GuildSettings, ToggleableDefinit
 		emoji: '🧑‍🤝‍🧑',
 		title: 'Community Icebreaker Submissions',
 		isToggled: (guildSettings) => guildSettings.communityIcebreakerSubmissionsEnabled,
-		toggle: boolToggle('communityIcebreakerSubmissionsEnabled'),
+		toggle: async (oldGuildSettings, guildService, guildId) => success(await guildService.setGuildSettings(guildId!, { communityIcebreakerSubmissionsEnabled: !oldGuildSettings.communityIcebreakerSubmissionsEnabled })),
 	}],
 	['icebreakersDmRemindersList', {
 		type: GuildSettingsDefinitionTypes.TOGGLE,
@@ -98,8 +101,8 @@ export const guildSettingsDefinitions = new Map<GuildSettings, ToggleableDefinit
 		isToggled: (guildSettings, userId) => guildSettings.icebreakersDmRemindersList.includes(userId as never),
 		toggle: async (oldGuildSettings, guildService, guildId, userId) => {
 			const inWishlist = oldGuildSettings.icebreakersDmRemindersList.includes(userId)
-			if (inWishlist) return await guildService.removeUsersFromIcebreakersDmRemindersList(guildId, [userId])
-			else return await guildService.addUsersToIcebreakersDmRemindersList(guildId, [userId])
+			if (inWishlist) return success(await guildService.removeUsersFromIcebreakersDmRemindersList(guildId, [userId]))
+			else return success(await guildService.addUsersToIcebreakersDmRemindersList(guildId, [userId]))
 		},
 	}]
 ])
