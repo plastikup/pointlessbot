@@ -6,39 +6,33 @@ export class GuildRepoFake implements IGuildRepository {
 	public guilds = new Map<string, Guild>()
 	public updateCalls = 0
 
-	public async addGuild(data: NewGuild): Promise<Guild> {
+	public async addGuild(options: NewGuild): Promise<Guild> {
 		const guild: Guild = {
-			id: data.id,
-			icebreakersEnabled: data.icebreakersEnabled ?? false,
-			communityIcebreakerSubmissionsEnabled: data.communityIcebreakerSubmissionsEnabled ?? false,
-			icebreakersDmRemindersList: data.icebreakersDmRemindersList ?? [],
+			id: options.id,
+			icebreakersEnabled: options.icebreakersEnabled ?? false,
+			communityIcebreakerSubmissionsEnabled: options.communityIcebreakerSubmissionsEnabled ?? false,
+			icebreakersDmRemindersList: options.icebreakersDmRemindersList ?? [],
 		} as Guild
 
 		this.guilds.set(guild.id, guild)
-		return { ...guild }
+		return guild
 	}
 
 	public async getGuildSettings(guildId: string): Promise<GuildSettingsObject | undefined> {
-		const guild = this.guilds.get(guildId)
-		if (!guild) return
-
-		return {
-			icebreakersEnabled: guild.icebreakersEnabled,
-      communityIcebreakerSubmissionsEnabled: guild.communityIcebreakerSubmissionsEnabled,
-			icebreakersDmRemindersList: guild.icebreakersDmRemindersList,
-		}
+		return this.guilds.get(guildId)
 	}
 
-	public async setGuildSettings(guildId: string, set: Partial<GuildSettingsObject>): Promise<GuildSettingsObject | undefined> {
-		const guild = this.guilds.get(guildId)!
+	public async setGuildSettings(
+		guildId: string,
+		set: Partial<GuildSettingsObject>,
+	): Promise<GuildSettingsObject | undefined> {
+		const guild = this.guilds.get(guildId)
+		if (!guild) return undefined
 
+		const updated: Guild = { ...guild, ...set }
 		this.updateCalls++
-		this.guilds.set(guildId, { ...guild, ...set })
+		this.guilds.set(guildId, updated)
 
-		return {
-			icebreakersEnabled: guild.icebreakersEnabled,
-			communityIcebreakerSubmissionsEnabled: guild.communityIcebreakerSubmissionsEnabled,
-			icebreakersDmRemindersList: guild.icebreakersDmRemindersList,
-		}
+		return updated
 	}
 }

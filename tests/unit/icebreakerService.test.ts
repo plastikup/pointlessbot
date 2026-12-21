@@ -1,117 +1,148 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { GuildService } from '@/core/guilds/guildService'
 import { IcebreakerService } from '@/core/icebreaker/icebreakerService'
-import { InMemoryIcebreakerRepository } from '../fakes/icebreakerRepo.fake'
 import { NewIcebreaker } from '@/infra/database/schema'
+import { GuildRepoFake } from '../fakes/guildRepo.fake'
+import { InMemoryIcebreakerRepository } from '../fakes/icebreakerRepo.fake'
 
 describe('IcebreakerService Unit Tests', () => {
-	it('should successfully queue a valid new icebreaker question', async () => {
-		const repo = new InMemoryIcebreakerRepository()
-		const service = new IcebreakerService(repo)
+	let repo: InMemoryIcebreakerRepository
+	let guildRepo: GuildRepoFake
+	let guildService: GuildService
+	let service: IcebreakerService
 
-		const question = { title: 'Test title', body: 'Perfectly valid test body', guildId: '000' }
-		const result = await service.addQuestion(question.guildId, question.body, question.title)
-
-		expect(result.fail).toBe(false)
-		expect(result.body).toMatchObject(question)
-	})
-	it('should fail queuing icebreakers when titles are too long', async () => {
-		const repo = new InMemoryIcebreakerRepository()
-		const service = new IcebreakerService(repo)
-
-		const question = { title: 'Way too long title'.repeat(10), body: 'Perfectly valid test body', guildId: '000' }
-		const result = await service.addQuestion(question.guildId, question.body, question.title)
-
-		expect(result.fail).toBe(true)
-	})
-	it('should fail queuing icebreakers when prompts are too short', async () => {
-		const repo = new InMemoryIcebreakerRepository()
-		const service = new IcebreakerService(repo)
-
-		const question = { title: 'Test title', body: 'Too short', guildId: '000' }
-		const result = await service.addQuestion(question.guildId, question.body, question.title)
-
-		expect(result.fail).toBe(true)
-	})
-	it('should fail queuing icebreakers when prompts are too long', async () => {
-		const repo = new InMemoryIcebreakerRepository()
-		const service = new IcebreakerService(repo)
-
-		const question = { title: 'Test title', body: 'Way too long prompt'.repeat(100), guildId: '000' }
-		const result = await service.addQuestion(question.guildId, question.body, question.title)
-
-		expect(result.fail).toBe(true)
+	beforeEach(() => {
+		repo = new InMemoryIcebreakerRepository()
+		guildRepo = new GuildRepoFake()
+		guildService = new GuildService(guildRepo)
+		service = new IcebreakerService(repo, guildService)
 	})
 
-	it('should successfully retrieve queued icebreaker questions in the guild', async () => {
-		const currentGuildIcebreakers: NewIcebreaker[] = [{ body: 'Icebreaker body', guildId: '000' }, { body: 'Another icebreaker body', guildId: '000' }]
-		const otherGuildIcebreakers: NewIcebreaker[] = [{ body: 'Icebreaker body', guildId: '111' }, { body: 'Another icebreaker body', guildId: '222' }]
+	describe('addQuestion', () => {
+		it('should fail when icebreakers are not enabled for the guild', async () => {
+			const result = await service.addQuestion('000', 'Perfectly valid test body', 'Test title')
 
-		const repo = new InMemoryIcebreakerRepository()
+			expect(result.fail).toBe(true)
+		})
 
-		await Promise.all(currentGuildIcebreakers.map((question) => repo.addQuestion(question)))
-		await Promise.all(otherGuildIcebreakers.map((question) => repo.addQuestion(question)))
+		it('should successfully queue a valid new icebreaker question', async () => {
+			await guildService.setGuildSettings('000', { icebreakersEnabled: true })
 
-		const service = new IcebreakerService(repo)
+			const question = { title: 'Test title', body: 'Perfectly valid test body', guildId: '000' }
+			const result = await service.addQuestion(question.guildId, question.body, question.title)
 
-		const result = await service.getQueuedQuestions('000')
-		expect(result).toEqual(expect.arrayContaining(
-			currentGuildIcebreakers.map((question) => expect.objectContaining(question))
-		))
+			expect(result.fail).toBe(false)
+			expect(result.body).toMatchObject(question)
+		})
+
+		it('should fail queuing icebreakers when titles are too long', async () => {
+			await guildService.setGuildSettings('000', { icebreakersEnabled: true })
+
+			const question = {
+				title: 'Way too long title'.repeat(10),
+				body: 'Perfectly valid test body',
+				guildId: '000',
+			}
+			const result = await service.addQuestion(question.guildId, question.body, question.title)
+
+			expect(result.fail).toBe(true)
+		})
+
+		it('should fail queuing icebreakers when prompts are too short', async () => {
+			await guildService.setGuildSettings('000', { icebreakersEnabled: true })
+
+			const question = { title: 'Test title', body: 'Too short', guildId: '000' }
+			const result = await service.addQuestion(question.guildId, question.body, question.title)
+
+			expect(result.fail).toBe(true)
+		})
+
+		it('should fail queuing icebreakers when prompts are too long', async () => {
+			await guildService.setGuildSettings('000', { icebreakersEnabled: true })
+
+			const question = {
+				title: 'Test title',
+				body: 'Way too long prompt'.repeat(100),
+				guildId: '000',
+			}
+			const result = await service.addQuestion(question.guildId, question.body, question.title)
+
+			expect(result.fail).toBe(true)
+		})
 	})
-	it('should retrieve an empty list when no icebreaker questions are queued in the guild', async () => {
-		const otherGuildIcebreakers: NewIcebreaker[] = [{ body: 'Icebreaker body', guildId: '111' }, { body: 'Another icebreaker body', guildId: '222' }]
 
-		const repo = new InMemoryIcebreakerRepository()
-		await Promise.all(otherGuildIcebreakers.map((question) => repo.addQuestion(question)))
+	describe('getQueuedQuestions', () => {
+		it('should successfully retrieve queued icebreaker questions in the guild', async () => {
+			const currentGuildIcebreakers: NewIcebreaker[] = [
+				{ body: 'Icebreaker body', guildId: '000' },
+				{ body: 'Another icebreaker body', guildId: '000' },
+			]
+			const otherGuildIcebreakers: NewIcebreaker[] = [
+				{ body: 'Icebreaker body', guildId: '111' },
+				{ body: 'Another icebreaker body', guildId: '222' },
+			]
 
-		const service = new IcebreakerService(repo)
+			for (const question of [...currentGuildIcebreakers, ...otherGuildIcebreakers]) {
+				await repo.addQuestion(question)
+			}
 
-		const result = await service.getQueuedQuestions('000')
-		expect(result).toEqual([])
+			const result = await service.getQueuedQuestions('000')
+			expect(result).toEqual(
+				expect.arrayContaining(
+					currentGuildIcebreakers.map(question => expect.objectContaining(question)),
+				),
+			)
+		})
+
+		it('should retrieve an empty list when no icebreaker questions are queued in the guild', async () => {
+			const otherGuildIcebreakers: NewIcebreaker[] = [
+				{ body: 'Icebreaker body', guildId: '111' },
+				{ body: 'Another icebreaker body', guildId: '222' },
+			]
+
+			for (const question of otherGuildIcebreakers) {
+				await repo.addQuestion(question)
+			}
+
+			const result = await service.getQueuedQuestions('000')
+			expect(result).toEqual([])
+		})
 	})
 
-	it('should successfully mark the next icebreaker in queue as answered and remove it from the guild queue', async () => {
-		const oldIcebreaker: NewIcebreaker = { body: 'Icebreaker body', guildId: '000' }
-		const recentIcebreaker: NewIcebreaker = { body: 'Recent icebreaker body', guildId: '000' }
+	describe('markQuestionAsPosted', () => {
+		it('should successfully mark the next icebreaker in queue as posted and remove it from the guild queue', async () => {
+			const oldIcebreaker: NewIcebreaker = { body: 'Icebreaker body', guildId: '000' }
+			const recentIcebreaker: NewIcebreaker = { body: 'Recent icebreaker body', guildId: '000' }
 
-		const repo = new InMemoryIcebreakerRepository()
-		await repo.addQuestion(oldIcebreaker)
-		await new Promise(resolve => setTimeout(resolve, 100)) // micro delay
-		await repo.addQuestion(recentIcebreaker)
+			await repo.addQuestion(oldIcebreaker)
+			await new Promise(resolve => setTimeout(resolve, 10))
+			await repo.addQuestion(recentIcebreaker)
 
-		const service = new IcebreakerService(repo)
+			const result = await service.markQuestionAsPosted('NEXT_IN_QUEUE', '000')
+			const newQueue = await service.getQueuedQuestions('000')
 
-		const result = await service.markQuestionAsPosted('NEXT_IN_QUEUE', '000')
-		const newQueue = await service.getQueuedQuestions('000')
-		expect(result.fail).toBe(false)
-		expect(newQueue).toEqual([expect.objectContaining(oldIcebreaker)])
+			expect(result.fail).toBe(false)
+			expect(newQueue).toEqual([expect.objectContaining(oldIcebreaker)])
+		})
 
-		// expect(newQueue.length).toBe(1)
-		// expect(newQueue[0]).toMatchObject(oldIcebreaker)
-	})
-	it('should return failure when trying to mark the next icebreaker in queue as answered when queue is empty', async () => {
-		const repo = new InMemoryIcebreakerRepository()
-		const service = new IcebreakerService(repo)
+		it('should return failure when trying to mark the next icebreaker in queue when queue is empty', async () => {
+			const result = await service.markQuestionAsPosted('NEXT_IN_QUEUE', '000')
+			expect(result.fail).toBe(true)
+		})
 
-		const result = await service.markQuestionAsPosted('NEXT_IN_QUEUE', '000')
-		expect(result.fail).toBe(true)
-	})
-	it('should successfully mark an icebreaker as answered by its ID and remove it from the guild queue', async () => {
-		const repo = new InMemoryIcebreakerRepository()
-		const question = await repo.addQuestion({ body: 'Icebreaker body', guildId: '000' })
+		it('should successfully mark an icebreaker as posted by its ID and remove it from the guild queue', async () => {
+			const question = await repo.addQuestion({ body: 'Icebreaker body', guildId: '000' })
 
-		const service = new IcebreakerService(repo)
+			const result = await service.markQuestionAsPosted(question.id)
+			const newQueue = await service.getQueuedQuestions('000')
 
-		const result = await service.markQuestionAsPosted(question.id)
-		const newQueue = await service.getQueuedQuestions('000')
-		expect(result.fail).toBe(false)
-		expect(newQueue).toEqual([])
-	})
-	it('should return failure when trying to mark an non-existing icebreaker as answered', async () => {
-		const repo = new InMemoryIcebreakerRepository()
-		const service = new IcebreakerService(repo)
+			expect(result.fail).toBe(false)
+			expect(newQueue).toEqual([])
+		})
 
-		const result = await service.markQuestionAsPosted(0) // nonexistent icebreaker ID
-		expect(result.fail).toBe(true)
+		it('should return failure when trying to mark a non-existing icebreaker as posted', async () => {
+			const result = await service.markQuestionAsPosted(0)
+			expect(result.fail).toBe(true)
+		})
 	})
 })

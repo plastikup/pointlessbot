@@ -1,3 +1,5 @@
+import { fail, Failable, success } from "@/utils/failable"
+
 const SEPARATOR = ':'
 
 export interface ParsedCustomId {
@@ -12,7 +14,10 @@ export function buildCustomId({ namespace, action, data }: ParsedCustomId) {
 	return customId
 }
 
-export function parseCustomId(customId: string): ParsedCustomId {
+export function parseCustomId(customId: string): Failable<ParsedCustomId> {
 	const [version, namespace, action, ...data] = customId.split(SEPARATOR)
-	return { namespace, action, data }
+	if (version !== 'v1') return fail({ message: `Invalid customId version: ${version}` })
+	if (!namespace) return fail({ message: `Missing namespace` })
+	if (!action) return fail({ message: `Missing action` })
+	return success({ namespace, action, data })
 }

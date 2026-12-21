@@ -21,7 +21,6 @@ export class IcebreakerService {
 		if (title && title.length > 100) return fail({ message: 'Icebreaker title must be 100 characters or less' })
 		if (body.length < 10) return fail({ message: 'Icebreaker prompt must be at least 10 characters' })
 		if (body.length > 1000) return fail({ message: 'Icebreaker prompt must be at most 1000 characters' })
-		// TODO: verify whether bot exists in the provided guild
 
 		const icebreaker = await this.repo.addQuestion({ guildId, body, title })
 		return success(icebreaker)
@@ -29,7 +28,7 @@ export class IcebreakerService {
 
 	/** Returns the queued icebreaker questions for a guild */
 	public async getQueuedQuestions(guildId: string): Promise<Icebreaker[]> {
-		const questions = await this.repo.getQueuedQuestions(guildId)
+		const questions = await this.repo.getQuestions(guildId, { status: IcebreakerPromptStatus.QUEUED })
 		return questions
 	}
 
@@ -43,7 +42,7 @@ export class IcebreakerService {
 	public async markQuestionAsPosted(questionId: 'NEXT_IN_QUEUE', guildId: string): Promise<Failable<void>>;
 	public async markQuestionAsPosted(questionId: 'NEXT_IN_QUEUE' | number, guildId?: string): Promise<Failable<void>> {
 		if (questionId === 'NEXT_IN_QUEUE') {
-			const [nextQuestion] = await this.repo.getQueuedQuestions(guildId!, 1)
+			const [nextQuestion] = await this.repo.getQuestions(guildId!, { status: IcebreakerPromptStatus.QUEUED, limit: 1 })
 			if (nextQuestion) await this.repo.updateQuestionStatus(nextQuestion.id, IcebreakerPromptStatus.POSTED)
 
 			return !!nextQuestion

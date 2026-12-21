@@ -36,7 +36,8 @@ export class InteractionRouter {
 	}
 
 	private async handleInteractionsWithCustomId(interaction: ActionInteraction) {
-		const customId = parseCustomId(interaction.customId)
+		const { body: customId, fail } = parseCustomId(interaction.customId)
+		if (fail) return console.warn(`Invalid customId: ${customId.message}`)
 
 		const action = this.actions[customId.namespace]
 		if (!action) return console.warn(`No action namespace found for ${customId.namespace}`)
