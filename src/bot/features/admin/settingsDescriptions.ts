@@ -40,9 +40,10 @@ export const guildSettingsDefinitions = new Map<GuildSettings, ToggleableDefinit
 		title: 'Icebreakers (Questions of the Day)',
 		isToggled: (guildSettings) => guildSettings.icebreakersEnabled,
 		toggle: async (oldGuildSettings, guildService, guildId) => {
-			if (oldGuildSettings.icebreakersChannel && oldGuildSettings.pendingIcebreakersChannel)
-				return success(await guildService.setGuildSettings(guildId!, { icebreakersEnabled: !oldGuildSettings.icebreakersEnabled }))
-			else return fail({ message: 'You must select both an icebreakers channel and a pending icebreakers channel before enabling icebreakers.' })
+			if (oldGuildSettings.icebreakersChannel && oldGuildSettings.pendingIcebreakersChannel) {
+				const guildSettings = await guildService.setGuildSettings(guildId!, { icebreakersEnabled: !oldGuildSettings.icebreakersEnabled })
+				return success(guildSettings)
+			} else return fail({ body: 'You must select both an icebreakers channel and a pending icebreakers channel before enabling icebreakers.' })
 		},
 	}],
 	['icebreakersChannel', {
@@ -91,7 +92,7 @@ export const guildSettingsDefinitions = new Map<GuildSettings, ToggleableDefinit
 		emoji: '🧑‍🤝‍🧑',
 		title: 'Community Icebreaker Submissions',
 		isToggled: (guildSettings) => guildSettings.communityIcebreakerSubmissionsEnabled,
-		toggle: async (oldGuildSettings, guildService, guildId) => success(await guildService.setGuildSettings(guildId!, { communityIcebreakerSubmissionsEnabled: !oldGuildSettings.communityIcebreakerSubmissionsEnabled })),
+		toggle: async (oldGuildSettings, guildService, guildId) => success(await guildService.setGuildSettings(guildId, { communityIcebreakerSubmissionsEnabled: !oldGuildSettings.communityIcebreakerSubmissionsEnabled })),
 	}],
 	['icebreakersDmRemindersList', {
 		type: GuildSettingsDefinitionTypes.TOGGLE,

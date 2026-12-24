@@ -1,8 +1,10 @@
-import { ChatInputCommandInteraction, Interaction } from 'discord.js'
+import { ChatInputCommandInteraction, Interaction, MessageFlags, RepliableInteraction } from 'discord.js'
 import { AppContext } from '@/types/context.type'
 import { Command } from '@/types/command.type'
 import { Action, ActionInteraction } from '@/types/action.type'
 import { parseCustomId } from '@/core/customId'
+import { CommandResult, fail, internalFail, StatusFlags } from '@/utils/failable'
+
 
 export class InteractionRouter {
 	constructor(
@@ -12,42 +14,103 @@ export class InteractionRouter {
 	) { }
 
 	public async handleInteractionCreate(interaction: Interaction) {
-		if (interaction.isChatInputCommand()) return await this.handleChatInputCommands(interaction)
-		else if ('customId' in interaction) return await this.handleInteractionsWithCustomId(interaction)
-	}
-
-	private async handleChatInputCommands(interaction: ChatInputCommandInteraction) {
-		const command = this.commands[interaction.commandName]
-		if (!command) return console.warn(`No chat input handler found for ${interaction.commandName}`)
-
-		if ('execute' in command) return await command.execute(interaction, this.context)
-		else {
-			const subcommand = interaction.options.getSubcommand(false)
-			if (!subcommand) return console.warn(`No chat input subcommand handler found for ${interaction.commandName}`)
-
-			const execute = command.subcommands[subcommand]
-			if (!execute) return console.warn(`No chat input subcommand handler found for ${interaction.commandName} ${subcommand}`)
-
-			const allowedToContinue = await command.beforeAll?.(interaction, this.context) ?? true
-			if (!allowedToContinue) return
-
-			await execute(interaction, this.context)
+		let result: CommandResult
+		try {
+			result = await this.dispatchInteraction(interaction)
+		} catch (error) {
+			result = internalFail({ body: 'Internal error', log: error instanceof Error ? error.message : String(error) })
+		}
+		try {
+			await this.interpretCommandResult(interaction, result)
+		} catch (error) {
+			console.error(`Failed to interpret command result for interaction ${interaction.id}:`, error)
 		}
 	}
 
-	private async handleInteractionsWithCustomId(interaction: ActionInteraction) {
-		const { body: customId, fail } = parseCustomId(interaction.customId)
-		if (fail) return console.warn(`Invalid customId: ${customId.message}`)
+	public async dispatchInteraction(interaction: Interaction): Promise<CommandResult> {
+		if (interaction.isChatInputCommand()) return this.handleChatInputCommands(interaction)
+		else if ('customId' in interaction) return this.handleInteractionsWithCustomId(interaction)
+		else return fail({ body: 'Unsupported interaction type', log: interaction.toString() })
+	}
 
+
+	public async interpretCommandResult(interaction: Interaction, result: CommandResult): Promise<void> {
+		// get content to reply with
+		const content = (() => {
+			switch (result.flags) {
+				case StatusFlags.Success:
+					return result.body
+				case StatusFlags.Fail:
+					return result.fail.body
+				case StatusFlags.InternalFail:
+					console.error('Internal fail result', result)
+					return result.fail.body
+			}
+		})()
+		if (!content) return
+
+		// check if interaction supports responses
+		if (!interaction.isRepliable()) {
+			console.warn('No reply method available for result', result)
+			return
+		}
+
+		// reply with content
+		if (interaction.deferred) {
+			await interaction.editReply({ content })
+		} else if (interaction.replied) {
+			await interaction.followUp({ content, flags: [MessageFlags.Ephemeral] })
+		} else {
+			await interaction.reply({ content, flags: [MessageFlags.Ephemeral] })
+		}
+	}
+
+
+	private async handleChatInputCommands(interaction: ChatInputCommandInteraction): Promise<CommandResult> {
+		// attempt to get the command object
+		const command = this.commands[interaction.commandName]
+		if (!command) return internalFail({ body: 'Could not route the interaction correctly.', log: `No chat input handler found for ${interaction.commandName}` })
+
+		// execute if there is no nested subcommand
+		if ('execute' in command) return await command.execute(interaction, this.context)
+
+		// attempt to get the subcommand object
+		const subcommand = interaction.options.getSubcommand(false)
+		if (!subcommand) return internalFail({ body: 'Could not route the interaction correctly.', log: `No chat input handler function found for ${interaction.commandName}` })
+		const execute = command.subcommands[subcommand]
+		if (!execute) return internalFail({ body: 'Could not route the interaction correctly.', log: `No chat input subcommand handler function found for ${interaction.commandName} ${subcommand}` })
+
+		// preflight
+		if (command.beforeAll) {
+			const res = await command.beforeAll(interaction, this.context)
+			if (res.fail) return res
+		}
+
+		// exec and return
+		return await execute(interaction, this.context)
+	}
+
+	private async handleInteractionsWithCustomId(interaction: ActionInteraction): Promise<CommandResult> {
+		// attempt to parse the customId
+		const res = parseCustomId(interaction.customId)
+		if (res.fail) return res
+		const { body: customId } = res
+
+		// attempt to get the action object
 		const action = this.actions[customId.namespace]
-		if (!action) return console.warn(`No action namespace found for ${customId.namespace}`)
+		if (!action) return internalFail({ body: 'Could not route the interaction correctly.', log: `No action namespace found for ${customId.namespace}` })
 
+		// attempt to get the action handler
 		const execute = action.actions[customId.action]
-		if (!execute) return console.warn(`No action handler found for ${customId.action}`)
+		if (!execute) return internalFail({ body: 'Could not route the interaction correctly.', log: `No action handler found for ${customId.action}` })
 
-		const allowedToContinue = await action.beforeAll?.(interaction, this.context, customId.data) ?? true
-		if (!allowedToContinue) return
+		// preflight
+		if (action.beforeAll) {
+			const res = await action.beforeAll(interaction, this.context, customId.data)
+			if (res.fail) return res
+		}
 
-		await execute(interaction, this.context, customId.data)
+		// exec and return
+		return await execute(interaction, this.context, customId.data)
 	}
 }

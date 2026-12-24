@@ -1,15 +1,17 @@
 import { ChatInputCommandInteraction, SlashCommandBuilder, SlashCommandSubcommandsOnlyBuilder } from 'discord.js'
 import { AppContext } from './context.type'
+import { CommandResult } from '@/utils/failable'
 
-type CommandExecute = (interaction: ChatInputCommandInteraction, context: AppContext) => Promise<void>
+type CommandExecute = (interaction: ChatInputCommandInteraction, context: AppContext) => Promise<CommandResult>
+
 interface SingleLayerCommand {
 	data: SlashCommandBuilder
 	execute: CommandExecute
 }
 interface MultiLayerCommand {
 	data: SlashCommandSubcommandsOnlyBuilder
+	beforeAll?: CommandExecute
 	subcommands: Record<string, CommandExecute>
-	beforeAll?: (interaction: ChatInputCommandInteraction, context: AppContext) => Promise<boolean>
 }
 
 export type Command = SingleLayerCommand | MultiLayerCommand

@@ -1,6 +1,6 @@
-import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js'
+import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js'
 import { Command } from '@/types/command.type'
-import { genericMessages } from '@/bot/ui/genericMessageBuilder'
+import { fail, success } from '@/utils/failable'
 
 export const icebreakerCommand: Command = {
 	data: new SlashCommandBuilder()
@@ -19,41 +19,28 @@ export const icebreakerCommand: Command = {
 
 	beforeAll: async (interaction) => {
 		// Globally verify whether command is being executed in a guild
-		if (!interaction.guildId) await interaction.reply({
-			components: genericMessages.err('This command is only available in a server.'),
-			flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral],
-		})
-		return !!interaction.guildId
+		if (!interaction.guildId) return fail({ body: 'This command is only available in a server.' })
+		return success()
 	},
 
 	subcommands: {
 		'submit': async (interaction, context) => {
-			// Verify if user has submitted a prompt
+			// verify if user has submitted a prompt
 			const prompt = interaction.options.getString('prompt')
-			if (!prompt) return
+			if (!prompt) return fail({ body: 'You must provide a prompt to submit an icebreaker/QotD.' })
 
-			// Verify if community-submitted icebreakers are enabled
+			// verify if community-submitted icebreakers are enabled
 			const guildSettings = await context.guildService.getGuildSettings(interaction.guildId!)
 			if (!guildSettings.communityIcebreakerSubmissionsEnabled && !interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
-				await interaction.reply({
-					components: genericMessages.err(`Sorry, your admin has disabled community-driven icebreakers for this server.`),
-					flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral],
-				})
-				return
+				return fail({ body: 'Sorry, your admin has disabled community-driven icebreakers for this server.' })
 			}
 
-			// Attempt to submit the icebreaker
-			const { body, fail } = await context.icebreakerService.addQuestion(interaction.guildId!, prompt)
+			// attempt to submit the icebreaker
+			const res = await context.icebreakerService.addQuestion(interaction.guildId!, prompt)
+			if (res.fail) return res
 
-			// Back to the user
-			if (fail) await interaction.reply({
-				components: genericMessages.err(`Failed to submit icebreaker/QotD:`, `\`\`\`\n${body.message}\n\`\`\``),
-				flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral],
-			})
-			else await interaction.reply({
-				components: genericMessages.info(`Thank you for submitting the icebreaker/QotD:`, `\`\`\`\n${prompt}\n\`\`\``),
-				flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral],
-			})
+			// reply with success message
+			return success(`Thank you for submitting the icebreaker/QotD: ${prompt}`)
 		},
 	}
 }

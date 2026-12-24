@@ -1,6 +1,13 @@
 import { MessageFlags, SlashCommandBuilder } from 'discord.js'
 import { Command } from '@/types/command.type'
-import { genericMessages } from '@/bot/ui/genericMessageBuilder'
+import { success } from '@/utils/failable'
+import { ComponentsV2Builder } from '@/bot/ui/componentsV2Builder'
+
+
+const buildGenericMessage = (content: string) => ComponentsV2Builder()
+	.container({}, c => c.textDisplay({ content }),
+).toJSON()
+
 
 export const pingCommand: Command = {
 	data: new SlashCommandBuilder()
@@ -10,7 +17,7 @@ export const pingCommand: Command = {
 	execute: async (interaction) => {
 		//* Send initial response
 		const interactionCallbackResponse = await interaction.reply({
-			components: genericMessages.info('Calculating...'),
+			components: buildGenericMessage('Calculating...'),
 			flags: MessageFlags.IsComponentsV2,
 			withResponse: true,
 		})
@@ -19,7 +26,9 @@ export const pingCommand: Command = {
 		const roundtrip = interactionCallbackResponse.resource && interactionCallbackResponse.resource.message
 			? interactionCallbackResponse.resource?.message?.createdTimestamp - interaction.createdTimestamp
 			: undefined
+		const message = roundtrip ? `The roundtrip took ${roundtrip}ms.` : '...and I lost the ball.'
+		await interaction.editReply({ components: buildGenericMessage(message) })
 
-		await interaction.editReply({ components: genericMessages.info(roundtrip ? `The roundtrip took ${roundtrip}ms.` : '...and I lost the ball.') })
+		return success()
 	},
 }

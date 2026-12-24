@@ -16,8 +16,12 @@ export function buildCustomId({ namespace, action, data }: ParsedCustomId) {
 
 export function parseCustomId(customId: string): Failable<ParsedCustomId> {
 	const [version, namespace, action, ...data] = customId.split(SEPARATOR)
-	if (version !== 'v1') return fail({ message: `Invalid customId version: ${version}` })
-	if (!namespace) return fail({ message: `Missing namespace` })
-	if (!action) return fail({ message: `Missing action` })
-	return success({ namespace, action, data })
+
+	if (version === 'v1') {
+		if (!namespace) return fail({ body: 'Corrupted message data.', log: `Missing namespace in customId` })
+		if (!action) return fail({ body: 'Corrupted message data.', log: `Missing action in customId` })
+		return success({ namespace, action, data })
+	}
+
+	return fail({ body: 'Corrupted message data.', log: `Invalid customId version: ${version}` })
 }
