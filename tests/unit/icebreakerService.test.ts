@@ -4,6 +4,7 @@ import { IcebreakerService } from '@/core/icebreaker/icebreakerService'
 import { NewIcebreaker } from '@/infra/database/schema'
 import { GuildRepoFake } from '../fakes/guildRepo.fake'
 import { InMemoryIcebreakerRepository } from '../fakes/icebreakerRepo.fake'
+import { StatusFlags } from '@/utils/failable'
 
 describe('IcebreakerService Unit Tests', () => {
 	let repo: InMemoryIcebreakerRepository
@@ -22,7 +23,7 @@ describe('IcebreakerService Unit Tests', () => {
 		it('should fail when icebreakers are not enabled for the guild', async () => {
 			const result = await service.addQuestion('000', 'Perfectly valid test body', 'Test title')
 
-			expect(result.fail).toBe(true)
+			expect(result.flags).toBe(StatusFlags.Fail)
 		})
 
 		it('should successfully queue a valid new icebreaker question', async () => {
@@ -31,7 +32,7 @@ describe('IcebreakerService Unit Tests', () => {
 			const question = { title: 'Test title', body: 'Perfectly valid test body', guildId: '000' }
 			const result = await service.addQuestion(question.guildId, question.body, question.title)
 
-			expect(result.fail).toBe(false)
+			expect(result.flags).toBe(StatusFlags.Success)
 			expect(result.body).toMatchObject(question)
 		})
 
@@ -45,7 +46,7 @@ describe('IcebreakerService Unit Tests', () => {
 			}
 			const result = await service.addQuestion(question.guildId, question.body, question.title)
 
-			expect(result.fail).toBe(true)
+			expect(result.flags).toBe(StatusFlags.Fail)
 		})
 
 		it('should fail queuing icebreakers when prompts are too short', async () => {
@@ -54,7 +55,7 @@ describe('IcebreakerService Unit Tests', () => {
 			const question = { title: 'Test title', body: 'Too short', guildId: '000' }
 			const result = await service.addQuestion(question.guildId, question.body, question.title)
 
-			expect(result.fail).toBe(true)
+			expect(result.flags).toBe(StatusFlags.Fail)
 		})
 
 		it('should fail queuing icebreakers when prompts are too long', async () => {
@@ -67,7 +68,7 @@ describe('IcebreakerService Unit Tests', () => {
 			}
 			const result = await service.addQuestion(question.guildId, question.body, question.title)
 
-			expect(result.fail).toBe(true)
+			expect(result.flags).toBe(StatusFlags.Fail)
 		})
 	})
 
@@ -121,13 +122,13 @@ describe('IcebreakerService Unit Tests', () => {
 			const result = await service.markQuestionAsPosted('NEXT_IN_QUEUE', '000')
 			const newQueue = await service.getQueuedQuestions('000')
 
-			expect(result.fail).toBe(false)
+			expect(result.flags).toBe(StatusFlags.Success)
 			expect(newQueue).toEqual([expect.objectContaining(oldIcebreaker)])
 		})
 
 		it('should return failure when trying to mark the next icebreaker in queue when queue is empty', async () => {
 			const result = await service.markQuestionAsPosted('NEXT_IN_QUEUE', '000')
-			expect(result.fail).toBe(true)
+			expect(result.flags).toBe(StatusFlags.Fail)
 		})
 
 		it('should successfully mark an icebreaker as posted by its ID and remove it from the guild queue', async () => {
@@ -136,13 +137,13 @@ describe('IcebreakerService Unit Tests', () => {
 			const result = await service.markQuestionAsPosted(question.id)
 			const newQueue = await service.getQueuedQuestions('000')
 
-			expect(result.fail).toBe(false)
+			expect(result.flags).toBe(StatusFlags.Success)
 			expect(newQueue).toEqual([])
 		})
 
 		it('should return failure when trying to mark a non-existing icebreaker as posted', async () => {
 			const result = await service.markQuestionAsPosted(0)
-			expect(result.fail).toBe(true)
+			expect(result.flags).toBe(StatusFlags.Fail)
 		})
 	})
 })

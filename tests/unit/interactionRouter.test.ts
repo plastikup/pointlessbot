@@ -135,7 +135,7 @@ describe('InteractionRouter', () => {
 			expect(subexecute).not.toHaveBeenCalled()
 			expect(doNotCall).not.toHaveBeenCalled()
 			expect(reply).toHaveBeenCalledWith({
-				content: 'No chat input handler found for unknown',
+				content: 'Could not route the interaction correctly.',
 				flags: [MessageFlags.Ephemeral],
 			})
 		})
@@ -153,7 +153,7 @@ describe('InteractionRouter', () => {
 			expect(subexecute).not.toHaveBeenCalled()
 			expect(doNotCall).not.toHaveBeenCalled()
 			expect(reply).toHaveBeenCalledWith({
-				content: 'No chat input subcommand handler function found for settings unknown',
+				content: 'Could not route the interaction correctly.',
 				flags: [MessageFlags.Ephemeral],
 			})
 		})
@@ -205,7 +205,7 @@ describe('InteractionRouter', () => {
 			expect(actionBeforeAll).not.toHaveBeenCalled()
 			expect(actionExecute).not.toHaveBeenCalled()
 			expect(reply).toHaveBeenCalledWith({
-				content: 'No action namespace found for nope',
+				content: 'Could not route the interaction correctly.',
 				flags: [MessageFlags.Ephemeral],
 			})
 		})
@@ -220,7 +220,7 @@ describe('InteractionRouter', () => {
 			expect(actionBeforeAll).not.toHaveBeenCalled()
 			expect(actionExecute).not.toHaveBeenCalled()
 			expect(reply).toHaveBeenCalledWith({
-				content: 'No action handler found for missing',
+				content: 'Could not route the interaction correctly.',
 				flags: [MessageFlags.Ephemeral],
 			})
 		})
