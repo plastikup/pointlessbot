@@ -21,11 +21,12 @@ export const buildPendingReviewIcebreakerComponents = (interaction: Interaction,
 			}
 			c.textDisplay({ content: header })
 
+			const unmodified = icebreaker.originalBody === icebreaker.body
 			if (view === DiffView.Split) {
 				c.textDisplay({ content: `Submitted version:\n\`\`\`diff\n${icebreaker.originalBody}\n\`\`\`` })
-				c.textDisplay({ content: `Your modified version:\n\`\`\`diff\n${icebreaker.body}\n\`\`\`` })
+				c.textDisplay({ content: `Your modified version${unmodified ? ' (UNMODIFIED)' : ''}:\n\`\`\`diff\n${icebreaker.body}\n\`\`\`` })
 			} else {
-				c.textDisplay({ content: `\`\`\`diff\n${diff(icebreaker.originalBody, icebreaker.body)}\n\`\`\`` })
+				c.textDisplay({ content: `\`\`\`diff\n${unmodified ? icebreaker.body : diff(icebreaker.originalBody, icebreaker.body)}\n\`\`\`` })
 			}
 
 			c.accessory({}, c => c.button({
@@ -70,6 +71,7 @@ export const buildEditIcebreakerModal = (icebreaker: Icebreaker, view: DiffView)
 			style: TextInputStyle.Short,
 			value: icebreaker.title ?? '',
 			placeholder: 'Enter the icebreaker title',
+			max_length: 100, // arbitrary reasonable limits
 		})
 	)
 	.label({ label: 'Edit the icebreaker question' }, c => c
@@ -79,6 +81,8 @@ export const buildEditIcebreakerModal = (icebreaker: Icebreaker, view: DiffView)
 			style: TextInputStyle.Paragraph,
 			value: icebreaker.body,
 			placeholder: 'Enter the icebreaker question',
+			min_length: 10,
+			max_length: 1000, // arbitrary reasonable limits
 		})
 	)
 	.toJSON()

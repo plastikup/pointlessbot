@@ -1,9 +1,16 @@
-import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js'
+import { ComponentType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js'
 import { Command } from '@/types/command.type'
 import { fail, isSuccess, success } from '@/utils/failable'
 import { IcebreakerPromptStatus } from '@/types/icebreaker.type'
 import { buildPendingReviewIcebreakerComponents } from './buildPendingComponents'
 import { applyView } from './pendingIcebreaker'
+import { Action } from '@/types/action.type'
+import { buildEditIcebreakerModal } from './buildIcebreakerForm'
+
+export const ICEBREAKER_NAMESPACE = 'icebreaker' as const
+export enum IcebreakerAction {
+	Submit = 'submit',
+}
 
 
 export const icebreakerCommand: Command = {
@@ -12,13 +19,7 @@ export const icebreakerCommand: Command = {
 		.setDescription('Groups icebreaker/QotD related commands')
 		.addSubcommand((s) => s
 			.setName('submit')
-			.setDescription('Suggest a new icebreaker/QotD')
-			.addStringOption((o) => o
-				.setName('prompt')
-				.setDescription('The content of the icebreaker/QotD')
-				.setMinLength(10)
-				.setRequired(true)
-			)
+			.setDescription('Suggest a new icebreaker/QotD question!')
 		),
 
 	beforeAll: async (interaction) => {
@@ -29,24 +30,58 @@ export const icebreakerCommand: Command = {
 
 	subcommands: {
 		'submit': async (interaction, context) => {
-			// verify if user has submitted a prompt
-			const prompt = interaction.options.getString('prompt')
-			if (!prompt) return fail({ body: 'You must provide a prompt to submit an icebreaker/QotD.' })
 			// verify if community-submitted icebreakers are enabled
 			const guildSettings = await context.guildService.getGuildSettings(interaction.guildId!)
 			if (!guildSettings.communityIcebreakerSubmissionsEnabled && !interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
 				return fail({ body: 'Sorry, your admin has disabled community-driven icebreakers for this server.' })
 			}
+
 			// verify if server admin review channel is set
 			if (!guildSettings.adminIcebreakersReviewChannel) return fail({ body: 'Sorry, your admin did not configure an icebreaker review channel for this server yet.' })
 			const adminReviewChannel = interaction.guild?.channels.cache.get(guildSettings.adminIcebreakersReviewChannel) ?? await interaction.guild?.channels.fetch(guildSettings.adminIcebreakersReviewChannel)
 			if (!adminReviewChannel || !adminReviewChannel.isSendable()) return fail({ body: 'Sorry, your admin misconfigured the icebreaker review channel for this server.' })
 
+			// bring up submission form
+			const modal = buildEditIcebreakerModal()
+			await interaction.showModal(modal)
+
+			return success()
+		},
+	}
+}
+
+
+export const icebreakerAction: Action = {
+	data: { namespace: ICEBREAKER_NAMESPACE },
+	actions: {
+		[IcebreakerAction.Submit]: async (interaction, context) => {
+			// verify interaction type
+			if (!interaction.isModalSubmit()) return fail({ body: 'This action is only available in a modal submit interaction.' })
+
+			// verify if community-submitted icebreakers are enabled
+			const guildSettings = await context.guildService.getGuildSettings(interaction.guildId!)
+			if (!guildSettings.communityIcebreakerSubmissionsEnabled && !interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+				return fail({ body: 'Sorry, your admin has disabled community-driven icebreakers for this server.' })
+			}
+
+			// verify if server admin review channel is set
+			if (!guildSettings.adminIcebreakersReviewChannel) return fail({ body: 'Sorry, your admin did not configure an icebreaker review channel for this server yet.' })
+			const adminReviewChannel = interaction.guild?.channels.cache.get(guildSettings.adminIcebreakersReviewChannel) ?? await interaction.guild?.channels.fetch(guildSettings.adminIcebreakersReviewChannel)
+			if (!adminReviewChannel || !adminReviewChannel.isSendable()) return fail({ body: 'Sorry, your admin misconfigured the icebreaker review channel for this server.' })
+
+			// extract
+			const { title, body } = Object.fromEntries(interaction.fields.fields)
+			if (!title) return fail({ body: 'Title not found' })
+			if (!body) return fail({ body: 'Body not found' })
+			if (title.type !== ComponentType.TextInput) return fail({ body: 'Cannot parse title' })
+			if (body.type !== ComponentType.TextInput) return fail({ body: 'Cannot parse body' })
+
 			// attempt to submit the icebreaker
 			const icebreakerStructure = {
 				guildId: interaction.guildId!,
 				status: IcebreakerPromptStatus.PENDING,
-				body: prompt,
+				title: title.value,
+				body: body.value,
 				author: interaction.user.id,
 			}
 			const res = await context.icebreakerService.addQuestion(icebreakerStructure)
@@ -64,7 +99,7 @@ export const icebreakerCommand: Command = {
 			}
 
 			// reply with success message
-			return success(`Thank you for submitting the icebreaker/QotD: ${prompt}`)
+			return success(`Thank you for submitting an icebreaker question!\n\`\`\`\n${body.value}\n\`\`\`It has been added to the pending queue for review.`)
 		},
-	}
+	},
 }
