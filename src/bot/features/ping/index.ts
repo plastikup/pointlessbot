@@ -4,7 +4,7 @@ import { success } from '@/utils/failable'
 import { ComponentsV2Builder } from '@/bot/ui/componentsV2Builder'
 
 
-const buildGenericMessage = (content: string) => ComponentsV2Builder()
+const buildGenericMessage = (content: string) => ComponentsV2Builder('message')
 	.container({}, c => c.textDisplay({ content }),
 ).toJSON()
 

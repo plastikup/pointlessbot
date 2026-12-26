@@ -3,6 +3,7 @@ import { Command } from '@/types/command.type'
 import { adminAction, adminCommand } from './admin'
 import { icebreakerCommand } from './icebreakers'
 import { pingCommand } from './ping'
+import { pendingIcebreakerAction } from './icebreakers/pendingIcebreaker'
 
 export const commands: Record<string, Command> = {
 	[pingCommand.data.name]: pingCommand,
@@ -12,4 +13,5 @@ export const commands: Record<string, Command> = {
 
 export const actions: Record<string, Action> = {
 	[adminAction.data.namespace]: adminAction,
+	[pendingIcebreakerAction.data.namespace]: pendingIcebreakerAction,
 }

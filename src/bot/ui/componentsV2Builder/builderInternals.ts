@@ -1,11 +1,18 @@
+import { ComponentType } from 'discord.js'
 import { nameToComponentType } from './componentsSchema'
 import { DiscordComponents, ImplementationExclusiveComponents } from './componentTypes'
 
 
 // shape of carried data by the builder
 interface BuilderData {
-  components: Record<string, unknown>[]
-  parentProperties: Partial<Record<ImplementationExclusiveComponents, unknown>>
+	components: Record<string, unknown>[]
+	parentProperties: {
+		modalRoot?: {
+			title: string
+			custom_id: string
+		}
+		accessory?: Record<string, unknown>
+	}
 }
 
 
@@ -16,11 +23,23 @@ export function createBuilder() {
   }
 
   return new Proxy(state, {
-    get(target, prop: keyof typeof nameToComponentType | 'components' | 'parentProperties' | 'toJSON', receiver) {
+    get(target, prop: keyof typeof nameToComponentType | 'components' | 'parentProperties' | 'toJSON' | 'setProperties', receiver) {
       //* early exit
-      if (prop === 'toJSON') return () => target.components
+			if (prop === 'toJSON') {
+				if (!target.parentProperties.modalRoot) return () => target.components
+				else return () => ({
+					...target.parentProperties.modalRoot,
+					components: target.components
+				})
+      }
       if (prop === 'components') return target.components
-      if (prop === 'parentProperties') return target.parentProperties
+			if (prop === 'parentProperties') return target.parentProperties
+			if (prop === 'setProperties') {
+				return (options: { title: string; custom_id: string }) => {
+					target.parentProperties.modalRoot = options
+					return receiver
+				}
+			}
 
 			if (!(prop in nameToComponentType)) throw new Error(`Unknown \`${prop}\` proxy prop caught by ComponentsV2Builder — aborting.`)
 
@@ -73,7 +92,13 @@ const attachDiscordComponentsDataToParent = (type: DiscordComponents, childBuild
 		...options,
 		...childBuilder.parentProperties // attach modifier properties brought by children (i.e., accessory)
 	}
-	// DiscordComponents' children are attached via the parent's 'components' property
-	if (childBuilder.components.length > 0) component.components = childBuilder.components
+
+	// labels contain exactly one child under `component` whereas ordinary layout components use `components`
+	if (type === ComponentType.Label) {
+		component.component = childBuilder.components[0]
+	} else if (childBuilder.components.length > 0) {
+		component.components = childBuilder.components
+	}
+
 	target.components.push(component)
 }

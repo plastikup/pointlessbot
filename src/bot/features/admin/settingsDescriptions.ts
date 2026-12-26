@@ -40,7 +40,7 @@ export const guildSettingsDefinitions = new Map<GuildSettings, ToggleableDefinit
 		title: 'Icebreakers (Questions of the Day)',
 		isToggled: (guildSettings) => guildSettings.icebreakersEnabled,
 		toggle: async (oldGuildSettings, guildService, guildId) => {
-			if (oldGuildSettings.icebreakersChannel && oldGuildSettings.pendingIcebreakersChannel) {
+			if (oldGuildSettings.icebreakersChannel && oldGuildSettings.adminIcebreakersReviewChannel) {
 				const guildSettings = await guildService.setGuildSettings(guildId!, { icebreakersEnabled: !oldGuildSettings.icebreakersEnabled })
 				return success(guildSettings)
 			} else return fail({ body: 'You must select both an icebreakers channel and a pending icebreakers channel before enabling icebreakers.' })
@@ -52,7 +52,7 @@ export const guildSettingsDefinitions = new Map<GuildSettings, ToggleableDefinit
 		emoji: '📢',
 		title: 'Icebreakers Channel',
 		picked: (guildSettings) => guildSettings.icebreakersChannel,
-		getPickMenu: (guildSettings) => ComponentsV2Builder().container({}, c => c
+		getPickMenu: (guildSettings) => ComponentsV2Builder('message').container({}, c => c
 			.textDisplay({ content: 'icebreakersChannel' })
 			.actionRow({}, c => c
 				.channelSelect({
@@ -66,25 +66,25 @@ export const guildSettingsDefinitions = new Map<GuildSettings, ToggleableDefinit
 		).toJSON(),
 		pickNew: async (guildService, guildId, icebreakersChannel) => guildService.setGuildSettings(guildId, { icebreakersChannel }),
 	}],
-	['pendingIcebreakersChannel', {
+	['adminIcebreakersReviewChannel', {
 		type: GuildSettingsDefinitionTypes.PICK_CHANNEL,
-		body: (guildSettings) => `The channel where pending icebreaker submissions will be posted for admin review. Selected: <#${guildSettings.pendingIcebreakersChannel ?? 'none'}>`,
+		body: (guildSettings) => `The channel where pending icebreaker submissions will be posted for admin review. Selected: <#${guildSettings.adminIcebreakersReviewChannel ?? 'none'}>`,
 		emoji: '📢',
 		title: 'Pending Icebreakers Channel',
-		picked: (guildSettings) => guildSettings.pendingIcebreakersChannel,
-		getPickMenu: (guildSettings) => ComponentsV2Builder().container({}, c => c
-			.textDisplay({ content: 'pendingIcebreakersChannel' })
+		picked: (guildSettings) => guildSettings.adminIcebreakersReviewChannel,
+		getPickMenu: (guildSettings) => ComponentsV2Builder('message').container({}, c => c
+			.textDisplay({ content: 'adminIcebreakersReviewChannel' })
 			.actionRow({}, c => c
 				.channelSelect({
 					channel_types: [ChannelType.GuildText],
-					custom_id: buildCustomId({ namespace: ADMIN_PANEL_NAMESPACE, action: AdminPanelAction.SelectChannel, data: ['pendingIcebreakersChannel'] }),
-					default_values: guildSettings.pendingIcebreakersChannel
-						? [{ id: guildSettings.pendingIcebreakersChannel, type: SelectMenuDefaultValueType.Channel }]
+					custom_id: buildCustomId({ namespace: ADMIN_PANEL_NAMESPACE, action: AdminPanelAction.SelectChannel, data: ['adminIcebreakersReviewChannel'] }),
+					default_values: guildSettings.adminIcebreakersReviewChannel
+						? [{ id: guildSettings.adminIcebreakersReviewChannel, type: SelectMenuDefaultValueType.Channel }]
 						: [],
 				})
 			)
 		).toJSON(),
-		pickNew: async (guildService, guildId, pendingIcebreakersChannel) => guildService.setGuildSettings(guildId, { pendingIcebreakersChannel }),
+		pickNew: async (guildService, guildId, adminIcebreakersReviewChannel) => guildService.setGuildSettings(guildId, { adminIcebreakersReviewChannel }),
 	}],
 	['communityIcebreakerSubmissionsEnabled', {
 		type: GuildSettingsDefinitionTypes.TOGGLE,

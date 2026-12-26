@@ -32,3 +32,8 @@ export function success<T = string>(body: T): Success<T>
 export function success<T = string>(body?: T): Success<T | void> {
 	return { flags: StatusFlags.Success, body, fail: null }
 }
+
+/** Type guard for success results. */
+export function isSuccess<T>(result: Failable<T>): result is Success<T> {
+	return result.flags === StatusFlags.Success
+}

@@ -1,1 +1,1 @@
-export enum IcebreakerPromptStatus { QUEUED = 'QUEUED', POSTED = 'POSTED', ARCHIVED = 'ARCHIVED' }
+export enum IcebreakerPromptStatus { PENDING = 'PENDING', QUEUED = 'QUEUED', POSTED = 'POSTED', ARCHIVED = 'ARCHIVED' }

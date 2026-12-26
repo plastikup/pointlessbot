@@ -1,14 +1,46 @@
-import { APIMessageTopLevelComponent } from 'discord.js'
-import { DiscordComponents, ImplementationExclusiveComponents } from './componentTypes'
-import { componentsSchema, DiscordPropertySource, PropertiesMap } from './componentsSchema'
+import type { APIMessageTopLevelComponent, APIModalInteractionResponseCallbackComponent } from 'discord.js'
+import type { componentsSchema, DiscordPropertySource, PropertiesMap } from './componentsSchema'
+
+type RootProperties<M extends ComponentBuilderMode> = M extends 'modal' ? { title: string, custom_id: string } : {}
+
+export type ComponentBuilderMode = 'message' | 'modal'
+
+export type ComponentBuilderOutput<M extends ComponentBuilderMode> =
+	M extends 'message'
+		? APIMessageTopLevelComponent[]
+		: {
+			title: string
+			custom_id: string
+			components: APIModalInteractionResponseCallbackComponent[]
+		}
 
 
-// typed interface that wraps ComponentsV2Builder
-export type ComponentBuilder<
-	C extends DiscordComponents | ImplementationExclusiveComponents
-> = { toJSON: () => APIMessageTopLevelComponent[] } & {
-	[K in typeof componentsSchema[C]['components'][number] as typeof componentsSchema[K]['name']]: ( // loop through available children
-		options?: PropertiesMap<K & keyof DiscordPropertySource>, // CHILD customization
-		configurator?: (childBuilder: ComponentBuilder<K>) => unknown,	// CHILD builder callback
-	) => ComponentBuilder<C> // PARENT builder chaining
-}
+// All keys in the structural schema, including implementation-exclusive keys
+type ComponentSchemaKey = keyof typeof componentsSchema
+
+// Resolve the available child keys of a given parent
+type ChildrenOf<C extends ComponentSchemaKey> = Extract<
+	(typeof componentsSchema)[C]['components'][number],
+	ComponentSchemaKey
+>
+
+// Resolve the actual Discord ComponentType associated with a schema key
+type ComponentTypeOf<K extends ComponentSchemaKey> =
+	(typeof componentsSchema)[K]['type']
+
+
+export type ComponentBuilder<C extends ComponentSchemaKey, M extends ComponentBuilderMode> = {
+	toJSON: () => ComponentBuilderOutput<M>
+} & {
+	[K in ChildrenOf<C> as (typeof componentsSchema)[K]['name']]: (
+		options?: PropertiesMap<ComponentTypeOf<K> & keyof DiscordPropertySource>,
+		configurator?: (childBuilder: ComponentBuilder<K, M>) => unknown,
+	) => ComponentBuilder<C, M>
+} & (C extends 'modalRoot' ? { setProperties: (options: RootProperties<M>) => ComponentBuilder<C, M> } : {})
+
+
+// Resolve the root and output type from the requested mode
+export type ComponentBuilderForMode<M extends ComponentBuilderMode> =
+	M extends 'message'
+		? ComponentBuilder<'root', 'message'>
+		: ComponentBuilder<'modalRoot', 'modal'>

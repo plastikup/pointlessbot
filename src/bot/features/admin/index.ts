@@ -1,11 +1,13 @@
-import { ButtonStyle, ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js'
+import { ButtonStyle, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js'
 import { Command } from '@/types/command.type'
 import { ComponentsV2Builder } from '@/bot/ui/componentsV2Builder'
-import { Action, ActionInteraction } from '@/types/action.type'
+import { Action } from '@/types/action.type'
 import { buildCustomId } from '@/core/customId'
 import { GuildSettings, GuildSettingsObject } from '@/types/guildSettings.type'
 import { guildSettingsDefinitions, GuildSettingsDefinitionTypes } from './settingsDescriptions'
-import { CommandResult, fail, internalFail, success } from '@/utils/failable'
+import { fail, internalFail, isSuccess, success } from '@/utils/failable'
+import { adminOnly } from '../../utils/adminOnly'
+import { getMessageReference } from '@/bot/utils/getMessageReference'
 
 
 export const ADMIN_PANEL_NAMESPACE = 'admin-panel' as const
@@ -15,19 +17,7 @@ export enum AdminPanelAction {
 }
 
 
-const beforeAll = async (interaction: ChatInputCommandInteraction | ActionInteraction): Promise<CommandResult> => {
-	// double check only the admin is running the command, and if it's being done in a guild
-	const isAdmin = interaction.memberPermissions?.has(PermissionFlagsBits.Administrator) ?? false
-	if (isAdmin && !!interaction.guildId) return success()
-	return fail({
-		body: !interaction.guildId
-			? 'This command is only available in a server.'
-			: 'Non-admins are not permitted to run this command.'
-	})
-}
-
-
-const serverSettingsPanelBuilder = (guildSettings: GuildSettingsObject, userId: string) => ComponentsV2Builder().container({}, c => {
+const serverSettingsPanelBuilder = (guildSettings: GuildSettingsObject, userId: string) => ComponentsV2Builder('message').container({}, c => {
 	// title
 	c.textDisplay({ content: '### ⚙️ Server Settings' })
 	// toggle settings
@@ -45,7 +35,7 @@ const serverSettingsPanelBuilder = (guildSettings: GuildSettingsObject, userId: 
 			c.section({}, c => c
 				.textDisplay({ content: `${def.title}\n-# ${def.body(guildSettings)}` })
 				.accessory({}, c => c.button({
-					style: def.picked(guildSettings) ? ButtonStyle.Success : ButtonStyle.Danger,
+					style: def.picked(guildSettings) ? ButtonStyle.Primary : ButtonStyle.Danger,
 					label: def.emoji,
 					custom_id: buildCustomId({ namespace: adminAction.data.namespace, action: AdminPanelAction.SelectSetting, data: [settingName] }),
 				}))
@@ -65,7 +55,7 @@ export const adminCommand: Command = {
 			.setDescription('View and edit icebreaker/QotD settings')
 		),
 
-	beforeAll,
+	beforeAll: adminOnly,
 
 	subcommands: {
 		'icebreakers': async (interaction, context) => {
@@ -87,7 +77,7 @@ export const adminCommand: Command = {
 export const adminAction: Action = {
 	data: { namespace: ADMIN_PANEL_NAMESPACE },
 
-	beforeAll,
+	beforeAll: adminOnly,
 
 	actions: {
 		[AdminPanelAction.SelectSetting]: async (interaction, context, [target]) => {
@@ -96,14 +86,14 @@ export const adminAction: Action = {
 			// ensure the target setting is an existing guild setting
 			if (!target) return fail({ body: 'No setting specified.' })
 			const definition = guildSettingsDefinitions.get(target as GuildSettings)
-			if (!definition) return fail({ body: 'Unrecognized setting.', log: target })
+			if (!definition) return fail({ body: 'Unrecognized setting.' })
 
 			// execute code depending on the setting type
 			const oldGuildSettings = await context.guildService.getGuildSettings(interaction.guildId!)
 			if (definition.type === GuildSettingsDefinitionTypes.TOGGLE) {
 				// update target setting
 				const res = await definition.toggle(oldGuildSettings, context.guildService, interaction.guildId!, interaction.user.id)
-				if (res.fail) return res
+				if (!isSuccess(res)) return res
 				const { body: newGuildSettings } = res
 				// edit original message
 				const components = serverSettingsPanelBuilder(newGuildSettings, interaction.user.id)
@@ -122,13 +112,13 @@ export const adminAction: Action = {
 			// ensure the target setting is an existing guild setting
 			if (!target) return fail({ body: 'No setting specified.' })
 			const definition = guildSettingsDefinitions.get(target as GuildSettings)
-			if (!definition) return fail({ body: 'Unrecognized setting.', log: target })
+			if (!definition) return fail({ body: 'Unrecognized setting.' })
 			if (definition.type !== GuildSettingsDefinitionTypes.PICK_CHANNEL) return internalFail({ body: 'Invalid setting type.', log: target })
 
 			// ensure parent message exists
-			if (!interaction.message.reference) return fail({ body: 'Parent message not found.' })
-			const parentMessage = await interaction.message.fetchReference().catch(() => null)
-			if (!parentMessage) return fail({ body: 'Parent message not found.' })
+			const parentMessageRes = await getMessageReference(interaction)
+			if (!isSuccess(parentMessageRes)) return parentMessageRes
+			const { body: parentMessage } = parentMessageRes
 
 			// ensure the picked channel is valid
 			const pickedChannelId = interaction.values[0]

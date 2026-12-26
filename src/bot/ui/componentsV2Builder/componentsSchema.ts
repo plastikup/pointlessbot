@@ -1,9 +1,10 @@
-import { APIActionRowComponent, APIButtonComponent, APIChannelSelectComponent, APICheckboxComponent, APICheckboxGroupComponent, APIComponentInActionRow, APIContainerComponent, APIFileComponent, APIFileUploadComponent, APILabelComponent, APIMediaGalleryComponent, APIMentionableSelectComponent, APIRadioGroupComponent, APIRoleSelectComponent, APISectionComponent, APIStringSelectComponent, APITextDisplayComponent, APITextInputComponent, APIThumbnailComponent, APIUserSelectComponent, ComponentType } from 'discord.js'
+import { APIActionRowComponent, APIButtonComponent, APIChannelSelectComponent, APICheckboxComponent, APICheckboxGroupComponent, APIComponentInActionRow, APIContainerComponent, APIFileComponent, APIFileUploadComponent, APILabelComponent, APIMediaGalleryComponent, APIMentionableSelectComponent, APIRadioGroupComponent, APIRoleSelectComponent, APISectionComponent, APISeparatorComponent, APIStringSelectComponent, APITextDisplayComponent, APITextInputComponent, APIThumbnailComponent, APIUserSelectComponent, ComponentType } from 'discord.js'
 
 // Structural constraints
 // Unlike DiscordPropertySource, this needs MANUAL updates if discord changes their api
 export const componentsSchema = {
-	root:                             	{ name: 'root', type: 'root', components: [ComponentType.ActionRow, ComponentType.Section, ComponentType.TextDisplay, ComponentType.MediaGallery, ComponentType.File, ComponentType.Separator, ComponentType.Container] },
+	root:                               { name: 'root', type: 'root', components: [ComponentType.ActionRow, ComponentType.Section, ComponentType.TextDisplay, ComponentType.MediaGallery, ComponentType.File, ComponentType.Separator, ComponentType.Container] },
+	modalRoot:                          { name: 'root', type: 'root', components: [ComponentType.Label, ComponentType.TextDisplay] },
 	accessory:                        	{ name: 'accessory', type: 'accessory', components: [ComponentType.Button, ComponentType.Thumbnail] },
 	[ComponentType.ActionRow]:        	{ name: 'actionRow', type: ComponentType.ActionRow, components: [ComponentType.Button, ComponentType.ChannelSelect, ComponentType.StringSelect, ComponentType.UserSelect, ComponentType.RoleSelect, ComponentType.MentionableSelect] },
 	[ComponentType.Button]:           	{ name: 'button', type: ComponentType.Button, components: [] },
@@ -46,6 +47,7 @@ type DistributeOmit<T, K extends keyof any> = T extends any ? Omit<T, K> : never
 // Components property tree
 export type DiscordPropertySource = {
 	root:                             	{}
+	modalRoot:                         	{ title: string, custom_isd: string }
 	accessory:                        	{}
 	[ComponentType.ActionRow]:        	DistributeOmit<APIActionRowComponent<APIComponentInActionRow>, 'type' | 'components'>
 	[ComponentType.Button]:           	DistributeOmit<APIButtonComponent, 'type'>
@@ -60,9 +62,9 @@ export type DiscordPropertySource = {
 	[ComponentType.Thumbnail]:        	DistributeOmit<APIThumbnailComponent, 'type'>
 	[ComponentType.MediaGallery]:     	DistributeOmit<APIMediaGalleryComponent, 'type'>
 	[ComponentType.File]:             	DistributeOmit<APIFileComponent, 'type'>
-	[ComponentType.Separator]:        	DistributeOmit<APISectionComponent, 'type'>
+	[ComponentType.Separator]:        	DistributeOmit<APISeparatorComponent, 'type'>
 	[ComponentType.Container]:        	DistributeOmit<APIContainerComponent, 'type' | 'components'>
-	[ComponentType.Label]:            	DistributeOmit<APILabelComponent, 'type' | 'components'>
+	[ComponentType.Label]:            	DistributeOmit<APILabelComponent, 'type' | 'component'>
 	[ComponentType.FileUpload]:       	DistributeOmit<APIFileUploadComponent, 'type'>
 	[ComponentType.RadioGroup]:       	DistributeOmit<APIRadioGroupComponent, 'type'>
 	[ComponentType.CheckboxGroup]:    	DistributeOmit<APICheckboxGroupComponent, 'type'>

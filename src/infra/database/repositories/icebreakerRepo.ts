@@ -12,6 +12,15 @@ export class IcebreakerRepository implements IIcebreakerRepository {
 		return newQuestion!
 	}
 
+	public async getQuestionById(questionId: number): Promise<Icebreaker | undefined> {
+		const [question] = await this.db
+			.select()
+			.from(icebreakersTable)
+			.where(eq(icebreakersTable.id, questionId))
+			.execute()
+		return question
+	}
+
 	public async getQuestions(guildId: string, { status, limit }: { status?: IcebreakerPromptStatus, limit?: number }): Promise<Icebreaker[]> {
 		const condition = status
 			? and(eq(icebreakersTable.guildId, guildId), eq(icebreakersTable.status, status))
@@ -26,10 +35,10 @@ export class IcebreakerRepository implements IIcebreakerRepository {
 		return limit !== undefined ? query.limit(limit).execute() : query.execute()
 	}
 
-	public async updateQuestionStatus(questionId: number, status: IcebreakerPromptStatus): Promise<Icebreaker | undefined> {
+	public async updateQuestion(questionId: number, fields: Partial<Icebreaker>): Promise<Icebreaker | undefined> {
 		const [updatedQuestion] = await this.db
 			.update(icebreakersTable)
-			.set({ status })
+			.set(fields)
 			.where(eq(icebreakersTable.id, questionId))
 			.returning()
 			.execute()

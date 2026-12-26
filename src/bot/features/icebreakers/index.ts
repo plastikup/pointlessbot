@@ -1,6 +1,10 @@
-import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js'
+import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js'
 import { Command } from '@/types/command.type'
-import { fail, success } from '@/utils/failable'
+import { fail, isSuccess, success } from '@/utils/failable'
+import { IcebreakerPromptStatus } from '@/types/icebreaker.type'
+import { buildPendingReviewIcebreakerComponents } from './buildPendingComponents'
+import { applyView } from './pendingIcebreaker'
+
 
 export const icebreakerCommand: Command = {
 	data: new SlashCommandBuilder()
@@ -28,16 +32,36 @@ export const icebreakerCommand: Command = {
 			// verify if user has submitted a prompt
 			const prompt = interaction.options.getString('prompt')
 			if (!prompt) return fail({ body: 'You must provide a prompt to submit an icebreaker/QotD.' })
-
 			// verify if community-submitted icebreakers are enabled
 			const guildSettings = await context.guildService.getGuildSettings(interaction.guildId!)
 			if (!guildSettings.communityIcebreakerSubmissionsEnabled && !interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
 				return fail({ body: 'Sorry, your admin has disabled community-driven icebreakers for this server.' })
 			}
+			// verify if server admin review channel is set
+			if (!guildSettings.adminIcebreakersReviewChannel) return fail({ body: 'Sorry, your admin did not configure an icebreaker review channel for this server yet.' })
+			const adminReviewChannel = interaction.guild?.channels.cache.get(guildSettings.adminIcebreakersReviewChannel) ?? await interaction.guild?.channels.fetch(guildSettings.adminIcebreakersReviewChannel)
+			if (!adminReviewChannel || !adminReviewChannel.isSendable()) return fail({ body: 'Sorry, your admin misconfigured the icebreaker review channel for this server.' })
 
 			// attempt to submit the icebreaker
-			const res = await context.icebreakerService.addQuestion(interaction.guildId!, prompt)
-			if (res.fail) return res
+			const icebreakerStructure = {
+				guildId: interaction.guildId!,
+				status: IcebreakerPromptStatus.PENDING,
+				body: prompt,
+				author: interaction.user.id,
+			}
+			const res = await context.icebreakerService.addQuestion(icebreakerStructure)
+			if (!isSuccess(res)) return res
+			const { body: icebreaker } = res
+
+			// add icebreaker to pending queue channel
+			const components = buildPendingReviewIcebreakerComponents(interaction, icebreaker, applyView())
+			try {
+				await adminReviewChannel.send({ components, flags: [MessageFlags.IsComponentsV2] })
+			} catch (e) {
+				const res = await context.icebreakerService.markQuestionAsArchived(icebreaker.id)
+				if (!isSuccess(res)) return res
+				return fail({ body: 'Sorry, an error occurred. Please try again later.', stack: e })
+			}
 
 			// reply with success message
 			return success(`Thank you for submitting the icebreaker/QotD: ${prompt}`)

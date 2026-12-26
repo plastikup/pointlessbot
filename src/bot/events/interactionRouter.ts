@@ -1,9 +1,9 @@
-import { ChatInputCommandInteraction, Interaction, MessageFlags, RepliableInteraction } from 'discord.js'
+import { ChatInputCommandInteraction, Interaction, MessageFlags } from 'discord.js'
 import { AppContext } from '@/types/context.type'
 import { Command } from '@/types/command.type'
 import { Action, ActionInteraction } from '@/types/action.type'
 import { parseCustomId } from '@/core/customId'
-import { CommandResult, fail, internalFail, StatusFlags } from '@/utils/failable'
+import { CommandResult, internalFail, isSuccess, StatusFlags } from '@/utils/failable'
 
 
 export class InteractionRouter {
@@ -18,7 +18,7 @@ export class InteractionRouter {
 		try {
 			result = await this.dispatchInteraction(interaction)
 		} catch (error) {
-			result = internalFail({ body: 'Internal error', log: error instanceof Error ? error.message : String(error) })
+			result = internalFail({ body: 'Internal error', stack: error })
 		}
 		try {
 			await this.interpretCommandResult(interaction, result)
@@ -30,7 +30,7 @@ export class InteractionRouter {
 	public async dispatchInteraction(interaction: Interaction): Promise<CommandResult> {
 		if (interaction.isChatInputCommand()) return this.handleChatInputCommands(interaction)
 		else if ('customId' in interaction) return this.handleInteractionsWithCustomId(interaction)
-		else return fail({ body: 'Unsupported interaction type', log: interaction.toString() })
+		else return internalFail({ body: 'Unsupported interaction type', log: interaction.toString() })
 	}
 
 
@@ -48,6 +48,8 @@ export class InteractionRouter {
 			}
 		})()
 		if (!content) return
+
+		if (result.fail?.stack) console.error('Error stack', result.fail.stack)
 
 		// check if interaction supports responses
 		if (!interaction.isRepliable()) {
@@ -83,7 +85,7 @@ export class InteractionRouter {
 		// preflight
 		if (command.beforeAll) {
 			const res = await command.beforeAll(interaction, this.context)
-			if (res.fail) return res
+			if (!isSuccess(res)) return res
 		}
 
 		// exec and return
@@ -93,7 +95,7 @@ export class InteractionRouter {
 	private async handleInteractionsWithCustomId(interaction: ActionInteraction): Promise<CommandResult> {
 		// attempt to parse the customId
 		const res = parseCustomId(interaction.customId)
-		if (res.fail) return res
+		if (!isSuccess(res)) return res
 		const { body: customId } = res
 
 		// attempt to get the action object
@@ -107,7 +109,7 @@ export class InteractionRouter {
 		// preflight
 		if (action.beforeAll) {
 			const res = await action.beforeAll(interaction, this.context, customId.data)
-			if (res.fail) return res
+			if (!isSuccess(res)) return res
 		}
 
 		// exec and return
